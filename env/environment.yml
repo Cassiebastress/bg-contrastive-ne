@@ -1,3 +1,5 @@
+# The Mac environment of the synthetic experiments. Edited 2026-11-29: openTSNE added (the t-SNE baselines), and
+# contrastive / contrastive-ne removed from the pip list; install them as in the README (--no-deps), like the cluster.
 name: cne-bg
 channels:
   - defaults
@@ -22,10 +24,9 @@ dependencies:
   - zlib=1.3.2
   - pip:
       - annoy==1.17.3
+      - openTSNE==1.0.4
       - cloudpickle==3.1.2
       - contourpy==1.4.0
-      - contrastive-ne==0.4.0
-      - contrastive==1.2.0
       - cycler==0.12.1
       - filelock==3.32.3
       - fonttools==4.67.0

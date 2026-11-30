@@ -21,7 +21,8 @@ fi
 
 if [ ! -x "$CONDA_HOME/bin/conda" ]; then
     installer="$(mktemp -d)/miniforge.sh"
-    curl -sfL -o "$installer" https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+    # pinned to the release the cluster environment was built with (2026-10-26)
+    curl -sfL -o "$installer" https://github.com/conda-forge/miniforge/releases/download/26.9.4-1/Miniforge3-26.9.4-1-Linux-x86_64.sh
     bash "$installer" -b -p "$CONDA_HOME"
 fi
 "$CONDA_HOME/bin/conda" --version

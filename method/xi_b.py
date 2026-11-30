@@ -22,6 +22,8 @@ TIE_RULE = "keep ties at the top-L cut up to 2L; beyond, random draw in the tied
 
 @dataclass
 class XiB:
+    """xi_B as a CSR-style sparse distribution: row i lists the target partners j of target i (`indices`), their
+    Jaccard overlaps (`jaccard`) and their probabilities (`probs`, summing to 1 per non-empty row)."""
     indptr: np.ndarray  # int64 (n_T + 1,)
     indices: np.ndarray  # int64, target indices, ascending within each row
     jaccard: np.ndarray  # float64, s_B of each entry

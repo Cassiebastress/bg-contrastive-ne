@@ -38,3 +38,11 @@ def test_bc_ne_is_deterministic_and_matches_the_experiments_call():
     G, _ = residual_graph(X_T, X_B, 30, 2, k=15)
     direct = fit_neg(pca_init(X_T), G, 0, batch_hook=BackgroundTerm("none"), n_epochs=20)["embd"]
     assert np.array_equal(runs[0], direct)
+
+
+def test_stage2_rejects_early_exaggeration():
+    """The retired stage 2 always runs without early exaggeration; passing it is an error, not a duplicate keyword."""
+    from common.embed import stage2
+    X = rng.standard_normal((50, 2)).astype(np.float32)
+    with pytest.raises(ValueError, match="early exaggeration"):
+        stage2(X, None, 0, early_exaggeration=True)

@@ -61,3 +61,21 @@ def test_selection_deterministic_and_well_formed():
     reps, labels = representative_alphas(f, seed=0)
     assert reps[0] == 0.0 and set(reps) <= set(ALPHAS) and len(labels) == len(ALPHAS)
     assert first[0] in first[1]
+
+
+def test_matches_reference_package():
+    """Our cPCA reproduces the reference `contrastive` package (standardize=False): the same 2-D subspace at every
+    alpha of the grid (as scripts/phase5prep_cpca.verify_package checks on a benchmark)."""
+    import pytest
+    contrastive = pytest.importorskip("contrastive")
+    from scipy.linalg import subspace_angles
+    X_T, X_B = rng.standard_normal((300, 6)), rng.standard_normal((300, 6))
+    X_T[:, 0] *= 4.0
+    X_B[:, 1] *= 3.0
+    f = fit(X_T, X_B)
+    pkg = contrastive.CPCA(n_components=2, standardize=False)
+    pkg.fit(X_T, X_B)
+    for a in ALPHAS[::5]:
+        ours = project(f, a, 2)
+        theirs = np.real(pkg.cpca_alpha(dataset=pkg.fg, alpha=a))
+        assert subspace_angles(ours, theirs).max() < 1e-6

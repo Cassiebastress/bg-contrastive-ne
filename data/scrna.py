@@ -123,6 +123,8 @@ def standardize(X):
 
 
 def build(root):
+    """The processed dataset as a dict of arrays (see the module docstring): X_T, X_B, X_B2 (donor 2, same transform),
+    the label y, log10 total counts, the selected genes and barcodes, and the paper-style X_T_paper / X_B_paper."""
     samples = {s: read_sample(root, s) for s in (*TARGET, BACKGROUND, EXTRA_BACKGROUND)}
     gene_ids, gene_names = samples[TARGET[0]][1], samples[TARGET[0]][2]
     for s, (_, ids, _, _) in samples.items():

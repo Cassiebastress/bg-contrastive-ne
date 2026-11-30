@@ -103,6 +103,8 @@ def stage2(stage1_embd, graph, seed, n2=N2, bg_mode="none", m_B=0, gamma=1.0, xi
     early exaggeration off, and the requested background term (logging only for bg_mode="none").
 
     Retired with background negatives: the final method is one fit_neg run (method/bcne.py)."""
+    if "early_exaggeration" in kwargs:
+        raise ValueError("stage2 always runs with early exaggeration off; do not pass early_exaggeration")
     hook = BackgroundTerm(bg_mode, m_B, gamma, n=len(stage1_embd), xi=xi, seed=seed)
     return fit_neg(np.asarray(stage1_embd, dtype=np.float32), graph, seed, batch_hook=hook, n_epochs=n2,
                    early_exaggeration=False, **kwargs)

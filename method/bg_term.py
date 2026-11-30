@@ -25,6 +25,10 @@ LOG_KEYS = ("attraction", "uniform_repulsion", "bg_repulsion", "bg_weighted", "n
 
 
 class BackgroundTerm:
+    """The trainer's batch hook: adds gamma * m_B background negatives per edge (bg_mode "xi_b", "uniform" or
+    "oracle") to each batch loss, or only logs the loss components (bg_mode "none", the hook of every BC-NE fit).
+    Called by the vendored package once per batch; keeps its own torch.Generator seeded from `seed`."""
+
     def __init__(self, bg_mode="none", m_B=0, gamma=1.0, n=None, xi=None, seed=0):
         if bg_mode not in BG_MODES:
             raise ValueError(f"bg_mode must be one of {BG_MODES}, got {bg_mode!r}")

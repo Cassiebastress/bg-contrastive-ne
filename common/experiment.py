@@ -45,6 +45,8 @@ def run_spec(label):
 
 @dataclass
 class Context:
+    """Everything one synthetic-benchmark run needs: the level and dataset seed, the dataset, its kNN graph, the PCA
+    initialization, xi_B and the optional oracle distribution (built once per seed by `make_context`)."""
     level: str
     seed: int
     ds: object

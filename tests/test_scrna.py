@@ -77,3 +77,23 @@ def test_background_retention():
     crossed = np.array([[0.0], [10.0], [0.01], [10.01]])  # embedding pairs each target with one from the other side
     assert background_retention(crossed, ov, k_B=2, k=1) == 0.0
     assert np.isclose(mean_pair_background_jaccard(ov, 2), 4 / 12)  # 4 of the 12 ordered pairs are same-side
+
+
+def test_download_stops_on_checksum_mismatch(tmp_path, monkeypatch):
+    """A tarball already present but with the wrong bytes is refused (no network: present files are not fetched)."""
+    import pytest
+    monkeypatch.setattr(scrna, "TARBALL_SHA256", {"fake_sample": "0" * 64})
+    d = scrna.raw_dir(tmp_path)
+    d.mkdir(parents=True)
+    (d / "fake_sample.tar.gz").write_bytes(b"not the real file")
+    with pytest.raises(RuntimeError, match="SHA-256"):
+        scrna.download(tmp_path)
+
+
+def test_write_manifest_records_the_processed_hash(tmp_path, monkeypatch):
+    make_raw(tmp_path, monkeypatch)
+    scrna.save(scrna.build(tmp_path), scrna.processed_path(tmp_path))
+    scrna.write_manifest(tmp_path)
+    text = scrna.manifest_path(tmp_path).read_text()
+    assert f"| `{scrna.processed_path(tmp_path).name}` | `{scrna.sha256(scrna.processed_path(tmp_path))}` |" in text
+    assert all(f"`{s}`" in text for s in scrna.TARBALL_SHA256)

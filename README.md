@@ -132,8 +132,8 @@ Everything runs on CPU. Python 3.12 and PyTorch 2.14.1 (CPU wheels).
 ```sh
 conda env create -f env/environment.yml
 conda activate cne-bg
-pip install openTSNE==1.0.4                 # the t-SNE baselines (not in the recorded Mac env; pinned as on the cluster)
-pip install -e third_party/contrastive-ne
+pip install --no-deps contrastive==1.2.0            # the cPCA reference package, without its old pins
+pip install --no-deps -e third_party/contrastive-ne  # the vendored, hooked package
 ```
 
 **Check the install:**
