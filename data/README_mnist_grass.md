@@ -1,6 +1,6 @@
 # MNIST-on-grass dataset (`data/mnist_grass.py`)
 
-The real-data example of the contrastive PCA paper: MNIST digits 0 and 1 at 25% intensity on 28 × 28 patches of ImageNet grass photos (target), and grass patches alone (background). The reference recipe is the authors' Colab notebook, kept unrun in `reference/cpca_mnist_notebook.py`. Inputs and their checksums are listed in `data/MANIFEST.md`.
+The real-data example of the contrastive PCA paper: MNIST digits 0 and 1 at 25% intensity on 28 × 28 patches of ImageNet grass photos (target), and grass patches alone (background). The reference recipe is the authors' Colab notebook, linked with the grass images in `reference/README.md`. Inputs and their checksums are listed in `data/MANIFEST.md`.
 
 ## Recipe
 

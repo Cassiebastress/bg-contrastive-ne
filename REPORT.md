@@ -1,5 +1,7 @@
 # Background-contrastive Neg-t-SNE: Phase 4 report
 
+> **Historical phase report.** This phase used the earlier form of the method (background negatives on the raw kNN graph). Later phases answered its open questions; the final method and the current results are in the supervisor report (`docs/supervisor_report/main.pdf`) and the README.
+
 This project tests a change to Neg-t-SNE, a neighbor-embedding method, meant to reveal structure that is specific to one dataset (the **target**) but hidden by variation it shares with a second dataset (the **background**). This is the neighbor-embedding analogue of contrastive PCA. This report covers the final experiment on synthetic data with a known hidden signal.
 
 ## How to read this report

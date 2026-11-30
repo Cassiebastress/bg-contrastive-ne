@@ -1,5 +1,7 @@
 # Plan (saved for later): a tuned cPCA → t-SNE baseline (T3) on MNIST-on-grass 0–9
 
+> **Status: executed** (despite the title). Results are in `REPORT_mnist_grass_0to9_t3grid.md` (`79ca560`). This is the plan as approved at the time, kept for the record.
+
 ## Context
 
 In the 0–9 phase, (r_c) beat T3 (cPCA → t-SNE) on every confirmation seed (0.530 vs 0.433). But T3 ran at one

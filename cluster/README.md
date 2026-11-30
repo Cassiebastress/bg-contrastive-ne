@@ -1,32 +1,32 @@
 # Running on the Math Slurm cluster
 
-Docs: https://docs.sci.mcgill.ca/MATH/slurm/. Account `yang-2026`; queues (QOS) `gpu_h100_pro`, `gpu_debug_nvidia`.
+Docs: https://docs.sci.mcgill.ca/MATH/slurm/. Queues (QOS) `gpu_h100_pro`, `gpu_debug_nvidia`. The job scripts do not name an account: pass your group's Slurm account at submit time, `sbatch -A <account> …`.
 
 ## Log in
 
-    ssh cbastr2@stat.math.mcgill.ca     # on campus or on the McGill VPN
-    ssh cbastr2@jump.math.mcgill.ca     # otherwise
+    ssh <user>@stat.math.mcgill.ca      # on campus or on the McGill VPN
+    ssh <user>@jump.math.mcgill.ca      # otherwise
     module load slurm                   # sbatch, squeue, scancel
 
 ## One-time setup
 
     git clone https://github.com/Cassiebastress/bg-contrastive-ne.git ~/bg-contrastive-ne
     cd ~/bg-contrastive-ne
-    sbatch cluster/setup.sbatch         # builds ~/miniforge3/envs/cne-bg and runs the tests (≤ 1 h)
+    sbatch -A <account> cluster/setup.sbatch   # builds ~/miniforge3/envs/cne-bg and runs the tests (≤ 1 h)
 
 ## Run a job
 
 Submit from the repo root, after `git pull`, so the code a job records (`project_git` in every results JSON) is a
 pushed commit. Logs go to `cluster/logs/` (gitignored).
 
-    sbatch cluster/smoke.sbatch         # timing and reproducibility test; writes ~/cluster_smoke/smoke_<job>.json
+    sbatch -A <account> cluster/smoke.sbatch   # timing and reproducibility test; writes ~/cluster_smoke/smoke_<job>.json
 
 ## Run seeds in parallel
 
 Per run, the cluster is about 2.4–3× slower than the M3 Mac (many tiny steps; single-core speed), so the gain
 comes from running many seeds at once. Write one command per line (one seed of one run script) and submit:
 
-    sbatch --export=ALL,THREADS=1 cluster/parallel.sbatch cluster/jobs/<name>.txt
+    sbatch -A <account> --export=ALL,THREADS=1 cluster/parallel.sbatch cluster/jobs/<name>.txt
 
 `cluster/parallel_lib.sh` runs at most (24 CPUs) / THREADS commands at a time, each with THREADS threads, and logs
 each to `cluster/logs/<job>/<n>.out`. Run scripts for new phases take `--seed` (one seed per process, its own
@@ -43,7 +43,7 @@ so THREADS = 1 (24 at a time) is the default. Keep one THREADS value within a ph
 
 ## Watch and cancel
 
-    squeue -u cbastr2                   # your jobs
+    squeue --me                         # your jobs
     squeue -p gpu_h100_pro              # everyone's, before submitting
     tail -f cluster/logs/<name>-<job>.out
     scancel <job>

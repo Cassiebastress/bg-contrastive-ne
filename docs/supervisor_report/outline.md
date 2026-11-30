@@ -1,5 +1,7 @@
 # Supervisor report: outline (checkpoint)
 
+> **Historical.** This is the outline the first draft of `main.tex` was written from. The report has since been restructured; in particular, BC-NE is now one 750-epoch Neg-t-SNE run, not two stages, and background negatives are retired. Read `main.tex` / `main.pdf`, not this file.
+
 This is the outline for `main.tex`, for approval before drafting. For each section it gives the claims, their sources and their types, plus the planned tables and figures.
 
 ## Claim types

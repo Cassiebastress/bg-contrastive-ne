@@ -1,5 +1,8 @@
 """Background-negative term for Stage 2 of Neg-t-SNE (Plan §4), used as the trainer's `batch_hook`.
 
+Retired: background negatives are not part of the final method (BC-NE, method/bcne.py); this module is kept to
+reproduce the earlier phases. Mode "none" (logging only, no extra term) is still the hook of every BC-NE fit.
+
 For each directed edge in a batch with head i, m_B background tails are drawn (from xi_B(i, .), uniformly from all
 other target points, or, for the oracle control, uniformly from the other members of i's true background cluster via
 `same_cluster_xi`) and repelled with the package's own Neg-t-SNE repulsion: the same Cauchy kernel, constant c

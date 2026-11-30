@@ -1,5 +1,7 @@
 # NOTES: contrastive-ne internals (Phase 0)
 
+> **Working notes, oldest first.** Later sections supersede the open points and next steps of earlier ones (for example, compute moved to the cluster, and the final method is the residual graph with one Neg-t-SNE run). The README gives the current state.
+
 The package is vendored at `third_party/contrastive-ne/`, from upstream v0.4.0 `d5f0b530f35be4d6247300a601fb5a860bc0a1c8`. All references below are to that unmodified copy. Paths are abbreviated as follows:
 - `cne.py` = `third_party/contrastive-ne/src/cne/cne.py`
 - `_cne.py` = `third_party/contrastive-ne/src/cne/_cne.py`
@@ -411,7 +413,7 @@ All informativeness gates pass on every level and seed: same-y_b ≥ 0.90, and s
   1. A continuous or curved background design, where clustering cannot carve the background into linear pieces.
   2. A background-suppressed graph built per point without clustering: project out each target point's local background directions (PCA of its background neighbors), build the kNN graph on the residuals; optionally with ξ_B negatives. (Interpretation: (c)'s limit is its raw-space graph, WC 0.91 vs detectability 0.92.)
   3. A label-free rule for both α and k for cPCA.
-  4. Move compute to the Math Slurm cluster (account YANG-2026); the GPU path is untested.
+  4. Move compute to the Math Slurm cluster; the GPU path is untested.
   5. A non-adversarial Design L (lower priority: discrete clusters favor local cPCA).
 
 # MNIST-on-grass: real-data test (`REPORT_mnist_grass.md`, `results/mnist_grass/`)

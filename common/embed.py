@@ -100,7 +100,9 @@ def fit_neg(init, graph, seed, batch_hook=None, **kwargs):
 
 def stage2(stage1_embd, graph, seed, n2=N2, bg_mode="none", m_B=0, gamma=1.0, xi=None, **kwargs):
     """Stage 2 alone: a new fit for n2 epochs from the Stage 1 embedding (float32, unchanged), fresh LR annealing,
-    early exaggeration off, and the requested background term (logging only for bg_mode="none")."""
+    early exaggeration off, and the requested background term (logging only for bg_mode="none").
+
+    Retired with background negatives: the final method is one fit_neg run (method/bcne.py)."""
     hook = BackgroundTerm(bg_mode, m_B, gamma, n=len(stage1_embd), xi=xi, seed=seed)
     return fit_neg(np.asarray(stage1_embd, dtype=np.float32), graph, seed, batch_hook=hook, n_epochs=n2,
                    early_exaggeration=False, **kwargs)
@@ -108,7 +110,9 @@ def stage2(stage1_embd, graph, seed, n2=N2, bg_mode="none", m_B=0, gamma=1.0, xi
 
 def two_stage(init, graph, seed, n1=N1, n2=N2, bg_mode="none", m_B=0, gamma=1.0, xi=None, **stage2_kwargs):
     """Stage 1: plain Neg-t-SNE for n1 epochs from `init` (logging only). Stage 2: `stage2` from its embedding with
-    the requested background term and `stage2_kwargs`."""
+    the requested background term and `stage2_kwargs`.
+
+    Retired: the earlier phases' schedule; the final method is one fit_neg run (method/bcne.py)."""
     stage1 = fit_neg(init, graph, seed, batch_hook=BackgroundTerm("none"), n_epochs=n1)
     return stage1, stage2(stage1["embd"], graph, seed, n2=n2, bg_mode=bg_mode, m_B=m_B, gamma=gamma, xi=xi,
                           **stage2_kwargs)

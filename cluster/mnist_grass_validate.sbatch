@@ -4,7 +4,6 @@
 #SBATCH -J cne-validate
 #SBATCH -p gpu_h100_pro
 #SBATCH --qos=gpu_h100_pro
-#SBATCH -A yang-2026
 #SBATCH -c 24
 #SBATCH --mem=64G
 #SBATCH -t 1:00:00

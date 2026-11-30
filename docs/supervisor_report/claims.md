@@ -15,7 +15,7 @@ This file lists every claim in the report with its type and source.
 - **Sources:**
   - Generated result files (`results/...`) are primary.
   - Report sections (`REPORT*.md`) are given where a number exists only in report prose, or where the report states the verdict.
-- **Scope:** the report is self-contained. Appendix A maps its names to the repository's phases, detailed reports and results directories.
+- **Scope:** the report is self-contained. The README section "The supervisor report and the repository" maps its names to the repository's phases, detailed reports and results directories (this was Appendix A).
 - **Unresolved `\todo{}`:** none.
 
 **Cut in the shortening pass** (still documented in their phase reports, but no longer in this report):
@@ -129,7 +129,7 @@ This file lists every claim in the report with its type and source.
 | R13 | Table 5 and Fig. 2 | desc | `scripts/supervisor_0to9.py` → `generated/tab_mnist09.tex`, `figures/mnist09_seed3.png` |
 | R14 | ten digits: reruns bit-identical, checksums matched, no flags | desc | `results/mnist_grass_0to9/recheck_*.json`, `runs_confirmation.csv` |
 | R15 | synthetic: cPCA-2D 0.81–0.87; above raw-graph BN on overlapping, level on nonlinear, below on orthogonal; Table 2 now generated | desc | `results/phase5prep/cpca_summary.md` ((e1)); `scripts/supervisor_cpca2d.py` → `generated/tab_additive.tex` (reproduces the 15 earlier typed cells exactly) |
-| R16 | 0/1: cPCA-2D 0.949 [0.939, 0.967] vs cPCA→t-SNE 0.955, grass recall 0.003; Table 3 row; Fig. 1 bottom row | desc (post hoc) | `results/cpca2d_posthoc/tables.md` (job 6281; every α and projection recomputed bit for bit); `scripts/supervisor_cpca2d.py` → `generated/row_mnist_cpca2d.tex`, `figures/mnist_residual_seed3.png` |
+| R16 | 0/1: cPCA-2D 0.949 [0.939, 0.967] vs cPCA→t-SNE 0.955, grass recall 0.003; Table 3 row; combined Fig. 1 (`figures/mnist01_seed3.png`) | desc (post hoc) | `results/cpca2d_posthoc/tables.md` (job 6281; every α and projection recomputed bit for bit); `scripts/supervisor_cpca2d.py` → `generated/row_mnist_cpca2d.tex`, `figures/mnist_residual_seed3.png` |
 | R17 | ten digits: cPCA-2D 0.269, above t-SNE 0.253, below cPCA→t-SNE 0.433 and BC-NE 0.514; Table 5 row; Fig. 2 panel | desc (post hoc) | `results/cpca2d_posthoc/tables.md`; `scripts/supervisor_0to9.py` → `generated/tab_mnist09.tex`, `figures/mnist09_seed3.png` |
 | R18 | fainter digits, w = 0.10: BC-NE 0.835 vs t-SNE 0.598, ahead on every seed by 0.22–0.26; ARI 0.442 (0.40–0.47) vs 0.001 | desc | `results/mnist_grass_opacity/tables.md`, `runs_{selection,confirmation}.csv` |
 | R19 | by eye (author, seed 3): BC-NE separates down to w = 0.08, t-SNE down to 0.20; neither at 0.06; all near chance at w ≤ 0.05 | desc | `results/mnist_grass_opacity/visual_judgment.md` (`14594f4`), `tables.md` |

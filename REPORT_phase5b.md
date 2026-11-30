@@ -1,5 +1,7 @@
 # Phase 5b report: Design L, where linear suppression is structurally limited
 
+> **Historical phase report.** This phase used the earlier form of the method (background negatives on the raw kNN graph). Later phases answered its open questions; the final method and the current results are in the supervisor report (`docs/supervisor_report/main.pdf`) and the README.
+
 In every benchmark up to Phase 5a, some linear subspace held the signal and left out the background variation that hides it, so cPCA → Neg-t-SNE could win. This phase built two benchmarks where that is impossible or hard:
 
 - **L-cyclic (primary).** Cluster k's signal block is cluster k−1's nuisance block. Any linear projection that keeps cluster k's signal also keeps cluster k−1's nuisance.
@@ -633,7 +635,7 @@ The local-cPCA baseline, formerly #1, was run as the extension above.
 1. **A continuous or curved background design,** where clustering cannot carve the background into linear pieces.
 2. **A background-suppressed graph, built per point without clustering.** For each target point, take the PCA of its background neighbors, project those local background directions out, and build the kNN graph on the residuals. Optionally combine it with ξ_B negatives.
 3. **A label-free rule for (α, k).** L-between shows cPCA needs both chosen well. Test whether a rule that also picks k (for example, from the cPCA eigenvalue gap) recovers the signal without labels.
-4. **Move compute to the Math Slurm cluster** (account YANG-2026). The GPU path is untested: the ξ_B sampling code has only run on CPU, and results will not be bit-identical to the Mac's.
+4. **Move compute to the Math Slurm cluster.** The GPU path is untested: the ξ_B sampling code has only run on CPU, and results will not be bit-identical to the Mac's.
 5. **A non-adversarial Design L variant,** now lower priority, since discrete clusters favor local cPCA. Draw each cluster's nuisance and signal subspaces at random inside a shared lower-dimensional space, so that overlaps occur by chance rather than by construction.
 
 ## Reproducibility

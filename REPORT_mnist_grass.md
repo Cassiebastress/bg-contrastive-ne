@@ -52,7 +52,7 @@ There were no new synthetic benchmarks, no other baselines and no new method var
 
 ## Data (`data/mnist_grass.py`, `data/README_mnist_grass.md`)
 
-The recipe reimplements the authors' notebook (`reference/cpca_mnist_notebook.py`, not run), with five documented deviations:
+The recipe reimplements the authors' notebook (linked in `reference/README.md`), with five documented deviations:
 - sorted filenames;
 - one RNG per dataset seed;
 - a random sample from all 0/1 training digits;

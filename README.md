@@ -38,7 +38,7 @@ A standard t-SNE or UMAP plot of the target is often dominated by the nuisance. 
 
 ## The method in brief
 
-Neighbor embeddings such as t-SNE and UMAP work in two steps. They build a k-nearest-neighbor (kNN) graph of the data, then lay out a 2-D embedding. Points joined by graph edges attract each other; other pairs repel. The method, called **BC-NE** in the reports, changes both steps.
+Neighbor embeddings such as t-SNE and UMAP work in two steps. They build a k-nearest-neighbor (kNN) graph of the data, then lay out a 2-D embedding. Points joined by graph edges attract each other; other pairs repel. The method, called **BC-NE** in the reports, changes the graph and keeps a standard embedding step.
 
 1. **Background-suppressed (residual) kNN graph: the core.** For each target point:
    - find its `k_loc = 30` nearest background points;
@@ -46,17 +46,9 @@ Neighbor embeddings such as t-SNE and UMAP work in two steps. They build a k-nea
    - build the kNN graph on what remains.
 
    Neighbors in this graph are similar *after* removing the local background variation. This needs no clustering and no global projection. Code: `method/residual_graph.py`.
-2. **Neg-t-SNE.** The graph is embedded with Neg-t-SNE ([Damrich et al., ICLR 2023](https://arxiv.org/abs/2206.01816)), a negative-sampling neighbor embedding that sits between t-SNE and UMAP. We use the authors' `contrastive-ne` package, vendored in `third_party/`.
-   - **BC-NE:** one standard 750-epoch run with package defaults. This is the form adopted after `REPORT_single_stage.md`, which found it matches the earlier two-stage schedule closely.
-   - **BC-NE+BN:** keeps the two-stage schedule, a 250-epoch warm-up and then a 500-epoch second stage in which background negatives act.
-   - **Earlier reports:** they used the two-stage schedule for both.
+2. **Neg-t-SNE.** The graph is embedded with Neg-t-SNE ([Damrich et al., ICLR 2023](https://arxiv.org/abs/2206.01816)), a negative-sampling neighbor embedding that sits between t-SNE and UMAP, in one standard 750-epoch run with the package defaults, from a PCA initialization. We use the authors' `contrastive-ne` package, vendored in `third_party/`. Code: `method/bcne.py` (the whole method in one call) and `common/embed.py`.
 
-   Code: `common/embed.py`.
-3. **Optional background negatives.** In the second stage, extra repulsion is added between target points whose *background* neighborhoods overlap (Jaccard overlap of their nearest background points). Code: `method/xi_b.py`, `method/bg_term.py`.
-
-   The theory: negative sampling, unlike NCE, does not put the noise distribution into its classifier. Drawing extra negatives from a background-similarity distribution therefore changes what the embedding learns, roughly "target similarity divided by background similarity". The derivation is in the supervisor report, §3.
-
-   This step was the project's *original* method. The residual graph came later and turned out to matter more (see below).
+**Retired: background negatives** (kept to reproduce the earlier phases). The project's *original* method added extra repulsion between target points whose *background* neighborhoods overlap (Jaccard overlap of their nearest background points), in the second stage of a two-stage schedule (a 250-epoch warm-up, then 500 epochs). Negative sampling, unlike NCE, does not put the noise distribution into its classifier, so these negatives change what the embedding learns, roughly "target similarity divided by background similarity" (supervisor report, §3 and §5.2). Once the residual graph existed they added little, so the final method drops them, and the single 750-epoch run replaced the two-stage schedule (`REPORT_single_stage.md`). Reports up to the single-stage phase used the two-stage schedule, also for BC-NE without background negatives; they call the variants BC-NE+BN (residual graph + background negatives) and raw graph + BN. Code: `method/xi_b.py`, `method/bg_term.py`, `common/embed.two_stage`.
 
 ## What we have found so far
 
@@ -67,7 +59,7 @@ These are the headline results. Each phase report has the details and caveats. M
 | **The residual graph is what makes the method work.** With digits 0/1, BC-NE with background negatives reaches 0.973 digit kNN accuracy, against 0.931 for the original method (background negatives on the raw kNN graph). With digits 0–9 the gap is wider: 0.530 vs 0.226. It wins on every confirmation seed of both. | pre-registered, `REPORT_bsgraph.md`, `REPORT_mnist_grass_0to9.md` |
 | **Background negatives add little once the graph is background-suppressed.** With 0/1, results with and without them differ by ≤ 0.002 per seed. With 0–9 they add a small, consistent gain (mean +0.016). | pre-registered, `REPORT_bsgraph.md`, `REPORT_mnist_grass_0to9.md` |
 | **BC-NE needs no warm-up.** One standard 750-epoch run matches the two-stage schedule closely on 0/1 and 0–9, so it is now BC-NE's form. | descriptive, with a criterion committed in advance, `REPORT_single_stage.md` |
-| **Tuned cPCA → t-SNE beats BC-NE on MNIST-on-grass 0–9.** Its α and number of components were chosen with labels by the same rule that chose BC-NE+BN's m_B. It then wins on every confirmation seed: 0.689, against 0.530 for BC-NE+BN and 0.512 for BC-NE. At the cPCA package's label-free α, the comparison goes the other way (0.433), and with 0/1 it was a tie (0.973 vs 0.955). All of these clearly beat t-SNE and PCA → t-SNE. | pre-registered, `REPORT_mnist_grass_0to9_t3grid.md`, `REPORT_mnist_grass_0to9.md`, `REPORT_bsgraph.md` |
+| **Tuned cPCA → t-SNE beats BC-NE on MNIST-on-grass 0–9.** Its α and number of components were chosen with labels by the same rule that chose BC-NE+BN's m_B. It then wins on every confirmation seed: 0.689, against 0.530 for BC-NE+BN and 0.512 for BC-NE (single run; 0.514 with the two-stage schedule). At the cPCA package's label-free α, the comparison goes the other way (0.433), and with 0/1 it was a tie (0.973 vs 0.955). All of these clearly beat t-SNE and PCA → t-SNE. | pre-registered, `REPORT_mnist_grass_0to9_t3grid.md`, `REPORT_mnist_grass_0to9.md`, `REPORT_bsgraph.md` |
 | **BC-NE keeps faint digits separated after t-SNE loses them.** With 0/1 at lower digit opacity, at w = 0.10 BC-NE reaches 0.827–0.842 against 0.596–0.614 for t-SNE, ahead on every seed; the pre-registered t-SNE ≤ 0.60 check fails narrowly. By the project owner's visual judgment, BC-NE separates the digits and t-SNE does not at w = 0.08–0.15. Label-free cPCA matches BC-NE at higher opacity and falls behind at w ≤ 0.10. | pre-registered, `REPORT_mnist_grass_opacity.md` |
 | **On real single-cell data, BC-NE is as accurate as the best label-free baselines and gives the clearest two-group layout.** Leukemia patient 027 before vs after transplant, against a healthy donor (the cPCA paper's Figure 3 data): BC-NE's label kNN accuracy is 0.944, ahead of every baseline on all 10 seeds except t-SNE (0.943, not consistent), by +0.004 to +0.020 (cPCA-2D +0.100). Its ARI is 0.758, against at most 0.525. cPCA → t-SNE with α chosen using labels reaches 0.955. Pre and post are separate sequencing runs, so part of the separation may be technical. | pre-registered, `REPORT_scrna.md` |
 | **Global cPCA wins whenever the background is simply added to the signal, if α is chosen well.** If target = signal + independent background, the target-minus-background covariance is exactly the signal covariance, so cPCA is exact in the population. Every additive benchmark we ran, synthetic or real, behaves accordingly. On 0–9 the package's label-free α misses the good range (α ≈ 1.3–2.2). | derivation; `REPORT_phase5prep.md`, `REPORT_mnist_grass.md`, `REPORT_mnist_grass_0to9_t3grid.md` |
@@ -77,7 +69,7 @@ These are the headline results. Each phase report has the details and caveats. M
 
 ## Where to read more
 
-**Start with the supervisor report:** [`docs/supervisor_report/main.pdf`](docs/supervisor_report/main.pdf) (LaTeX source in the same folder, and `docs/supervisor_report.zip` for Overleaf). It is self-contained: the problem, the theory, the final method (BC-NE), how it developed from the earlier background-negative form, and every experiment through the single-cell phase. The phase reports below give each experiment's design and full tables; the section "The supervisor report and the repository" maps one to the other.
+**Start with the supervisor report:** [`docs/supervisor_report/main.pdf`](docs/supervisor_report/main.pdf) (LaTeX source in the same folder, and `docs/supervisor_report.zip` for Overleaf). It is self-contained: the problem, the theory, the final method (BC-NE), how it developed from the earlier background-negative form, and the additive synthetic, MNIST-on-grass and single-cell experiments (Phases 5a/5b, the non-additive synthetic designs, are only in their phase reports). The phase reports below give each experiment's design and full tables; the section "The supervisor report and the repository" maps one to the other.
 
 **For a specific experiment**, the work ran in phases. Each phase has a report at the repository root and a results folder under `results/`. In chronological order:
 
@@ -101,24 +93,26 @@ Other documents:
 - `NOTES.md`: working notes, package internals with file/line references, and a short summary of each phase.
 - `Initial_Project_Plan.md` and `Phase_5_Plan.md`: the original plans.
 - `cluster/README.md`: how to run on the McGill Math Slurm cluster.
-- `data/README_mnist_grass.md` and `data/MANIFEST.md`: the real-data recipe and its checksums.
+- `data/README_mnist_grass.md` and `data/MANIFEST.md`: the MNIST-on-grass recipe and its checksums; `reference/README.md`: where the cPCA authors' recipe and grass images are.
+- `data/MANIFEST_scrna.md`: the single-cell data's sources and checksums.
+- `docs/plans/`: plans for two later phases, kept for the record.
 
 ## Repository layout
 
 | path | contents |
 |---|---|
-| `method/` | the method: `residual_graph.py` (residual kNN graph), `xi_b.py` (background-negative distribution), `bg_term.py` (the extra loss term, hooked into the trainer) |
-| `common/` | shared infrastructure: `embed.py` (PCA init, Neg-t-SNE fits, two-stage schedule), `knn.py` (exact kNN graphs), `repro.py` (determinism, environment logging), `experiment.py` (run labels, the paired-seed verdict rule, flags), `benchmark*.py` (benchmark runners) |
+| `method/` | the method: `bcne.py` (BC-NE in one call), `residual_graph.py` (residual kNN graph). Retired, kept for the earlier phases: `xi_b.py` (background-negative distribution), `bg_term.py` (the extra loss term, hooked into the trainer) |
+| `common/` | shared infrastructure: `embed.py` (PCA init, Neg-t-SNE fits, the retired two-stage schedule), `knn.py` (exact kNN graphs), `repro.py` (determinism, environment logging), `experiment.py` (run labels, the paired-seed verdict rule, flags), `benchmark*.py` (benchmark runners) |
 | `baselines/` | cPCA (`cpca.py`, which reproduces the reference `contrastive` package), cPCA → embedding (`cpca_embed.py`), local cPCA (`local_cpca.py`) |
 | `eval/` | metrics: kNN accuracy and recall, global layout metrics, benchmark metrics, background-negative diagnostics |
-| `data/` | dataset generators: `synthetic.py` (additive benchmarks), `synthetic_j.py`, `synthetic_k.py`, `synthetic_l.py` (later benchmark designs), `mnist_grass.py` (real data) |
-| `scripts/` | one script per phase step (`phase4_run.py`, `bsgraph_run.py`, …), plus `*_report.py` and `*_assemble.py`, which generate each report's tables and figures from `results/` |
+| `data/` | dataset generators: `synthetic.py` (additive benchmarks), `synthetic_j.py`, `synthetic_k.py`, `synthetic_l.py` (later benchmark designs), `mnist_grass.py` (MNIST-on-grass), `scrna.py` (single-cell RNA-seq: download, checksums, preprocessing) |
+| `scripts/` | one script per phase step (`phase4_run.py`, `bsgraph_run.py`, …), plus `*_report.py` and `*_assemble.py`, which generate each report's tables and figures from `results/`, and `supervisor_*.py`, which generate the supervisor report's tables and figures |
 | `results/` | every result, one folder per phase: JSON/CSV with the full environment recorded, generated Markdown tables, figures, pre-registration files. Large arrays (`.npy`, `.npz`) are gitignored. |
 | `tests/` | pytest suite (run before every experiment) |
 | `cluster/` | Slurm job scripts and a parallel launcher for the McGill Math cluster |
 | `third_party/contrastive-ne/` | vendored `contrastive-ne` v0.4.0, plus an 11-line hook so the trainer can add a loss term (see `UPSTREAM.md`) |
-| `reference/` | the cPCA authors' MNIST-on-grass notebook, kept for reference and not run |
-| `docs/supervisor_report/` | the summary report (LaTeX, PDF, claims register) |
+| `reference/` | links to the cPCA authors' MNIST-on-grass notebook and grass images, which `data/mnist_grass.py` reimplements |
+| `docs/supervisor_report/` | the supervisor report (LaTeX, PDF, claims register); `docs/supervisor_report.zip` is the same sources for Overleaf |
 | `env/` | pinned environments: `environment.yml` and `pip-freeze.txt` (Mac), `requirements-linux.txt` (cluster) |
 | `REPORT*.md` | one report per phase, assembled from `scripts/REPORT*.template.md` and the generated tables |
 
@@ -138,6 +132,7 @@ Everything runs on CPU. Python 3.12 and PyTorch 2.14.1 (CPU wheels).
 ```sh
 conda env create -f env/environment.yml
 conda activate cne-bg
+pip install openTSNE==1.0.4                 # the t-SNE baselines (not in the recorded Mac env; pinned as on the cluster)
 pip install -e third_party/contrastive-ne
 ```
 
@@ -151,51 +146,41 @@ python -m pytest            # from the repo root; pytest.ini puts the repo on th
 
 ## Using the method on your own data
 
+Run from the repository root (there is no installable package; `pytest.ini` and the scripts put the root on the path).
+
 ```python
-import numpy as np
 from common.repro import setup_determinism
-from common.embed import fit_neg, pca_init, two_stage
-from method.residual_graph import residual_graph
-from method.xi_b import build_xi_b
+from method.bcne import bc_ne
 
 # X_T: (n_T, D) target, X_B: (n_B, D) background, same features and preprocessing
 seed = 0
-setup_determinism(seed)
-
-# 1. Background-suppressed kNN graph (defaults k_loc=30, r=2, k=15)
-G, _ = residual_graph(X_T, X_B, k_loc=30, r=2)
-
-# 2. One 750-epoch Neg-t-SNE run from a PCA initialization of the raw target (BC-NE)
-Y = fit_neg(pca_init(X_T), G, seed, n_epochs=750)["embd"]   # (n_T, 2) embedding
-
-# Optional: background negatives (BC-NE+BN), two-stage: they act in Stage 2 after a 250-epoch warm-up
-xi = build_xi_b(X_T, X_B, k_B=15, L=30, seed=seed)
-_, stage2_bn = two_stage(pca_init(X_T), G, seed, bg_mode="xi_b", m_B=1, xi=xi)
+setup_determinism(seed)                 # deterministic algorithms and fixed threads: bit-reproducible runs
+Y = bc_ne(X_T, X_B, seed)               # (n_T, 2); defaults k_loc=30, r=2, k=15, n_epochs=750
 ```
 
-**Runtime.** At n = 5000, one run takes a few minutes on one CPU core. The residual step does one small SVD per target point.
+`bc_ne` is the residual graph (`method.residual_graph.residual_graph`) followed by one `common.embed.fit_neg` run from `common.embed.pca_init(X_T)`.
+
+**Reproducing the earlier forms** (retired): background negatives on top of a graph use `method.xi_b.build_xi_b` and `common.embed.two_stage(..., bg_mode="xi_b", m_B=..., xi=...)`; see `scripts/bsgraph_run.py` for the exact calls.
+
+**Runtime.** At n = 5000 and D = 784, one BC-NE run takes about 1–1.5 minutes on one CPU thread (cluster). The residual step does one small SVD per target point.
 
 **Preprocessing.** Preprocess `X_T` and `X_B` identically (for real data, fit any scaling on both together).
 
 ## Reproducing the experiments
 
-Each phase follows the same pattern. Each phase report ends with a **Reproducibility** section giving the exact commands.
+Each phase report ends with a **Reproducibility** section giving the exact commands, which differ between phases. The common shape: a `scripts/<phase>_run.py` that runs one seed and setting (newer ones also take `--make-jobs` to write a cluster job list and `--merge` to combine the outputs), then `scripts/<phase>_report.py` for the tables and figures, and `scripts/<phase>_assemble.py` for the report.
 
-```sh
-python scripts/<phase>_run.py --stage selection ...      # choose settings on seeds 0–2
-# commit results/<phase>/selection*.json before going on
-python scripts/<phase>_run.py --stage confirmation ...   # fresh seeds 3–5, the verdicts
-python scripts/<phase>_report.py                         # tables and figures from results/
-python scripts/<phase>_assemble.py                       # REPORT_<phase>.md from its template
-```
-
-**Where things ran.** The synthetic experiments (Phases 0–5b) ran on a laptop. MNIST-on-grass and the residual-graph experiments ran on the McGill Math Slurm cluster, 24 single-threaded runs in parallel (see `cluster/README.md`). The newer scripts take `--make-jobs` to write a job list and `--merge` to combine per-seed outputs.
+**Where things ran.** The synthetic experiments (Phases 0–5b) ran on a laptop. MNIST-on-grass, the residual-graph and the single-cell experiments ran on the McGill Math Slurm cluster, 24 single-threaded runs in parallel (see `cluster/README.md`).
 
 **MNIST-on-grass data.** The raw files are not committed:
-- the 1274 ImageNet grass photos, from the cPCA authors' Google Drive folder;
+- the 1274 ImageNet grass photos (synset n12102133), from the cPCA authors' folder (links in `reference/README.md`);
 - `mnist.npz`, from the Keras URL.
 
-Their sources and SHA-256 checksums are in `data/MANIFEST.md`. Put them in `data/raw/`, then run `scripts/mnist_grass_manifest.py` and `scripts/mnist_grass_build.py`. Every run checks the dataset hash before using it.
+Their SHA-256 checksums are in `data/MANIFEST.md`. Put them in `data/raw/`, then run `scripts/mnist_grass_manifest.py`, `scripts/mnist_grass_build.py` (digits 0/1) and `scripts/mnist_grass_0to9_build.py` (all ten digits). Every run checks the dataset hash before using it.
+
+**Single-cell data.** `python data/scrna.py` downloads the four 10x Genomics matrices (Zheng et al., 2017), checks them against the pinned SHA-256, preprocesses them and writes `data/processed/scrna_aml027.npz`; `data/MANIFEST_scrna.md` records the checksums.
+
+**Rebuilding the supervisor report.** The tables and figures in `docs/supervisor_report/` come from `scripts/supervisor_*.py` (one per section: `supervisor_mnist01.py`, `supervisor_0to9.py`, `supervisor_cpca2d.py`, `supervisor_opacity.py`, `supervisor_scrna.py`). The figure scripts need the saved embeddings and `data/processed/`, which are only on the cluster (gitignored). Then compile `main.tex` (e.g. `latexmk -pdf main.tex`), and rebuild the Overleaf zip with `scripts/build_overleaf_zip.sh`.
 
 ## The supervisor report and the repository
 

@@ -1,5 +1,8 @@
 """Background-informed negative distribution xi_B over target pairs (Plan §3).
 
+Retired: background negatives are not part of the final method (BC-NE, method/bcne.py); this module is kept to
+reproduce the earlier phases.
+
 For each target point i, N_B(i) is its k_B nearest background points (exact kNN). Target points j sharing at least
 one background neighbor with i are candidates, scored by the Jaccard overlap s_B(i, j) of N_B(i) and N_B(j). Each row
 keeps its top-L candidates, with ties at the cut kept up to 2L entries (beyond that, a seeded random draw within the

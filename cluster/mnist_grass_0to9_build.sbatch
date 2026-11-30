@@ -5,7 +5,6 @@
 #SBATCH -J cne-mnist10-build
 #SBATCH -p gpu_h100_pro
 #SBATCH --qos=gpu_h100_pro
-#SBATCH -A yang-2026
 #SBATCH -c 4
 #SBATCH --mem=32G
 #SBATCH -t 1:00:00

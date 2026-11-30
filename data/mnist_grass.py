@@ -1,6 +1,6 @@
 """MNIST-on-grass (the cPCA paper's real-data example), rebuilt deterministically from a dataset seed.
 
-Recipe (reference/cpca_mnist_notebook.py; deviations documented in data/README_mnist_grass.md):
+Recipe (the authors' notebook, linked in reference/README.md; deviations documented in data/README_mnist_grass.md):
 - grass: every .JPEG/.JPG/.jpg in the grass folder, in sorted filename order; grayscale (PIL mode "L"), LANCZOS
   resize to 100 x 100, scaled to [0, 1];
 - one numpy.random.default_rng(seed), drawn from in this fixed order:

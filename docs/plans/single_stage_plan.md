@@ -1,5 +1,7 @@
 # A. Single-stage vs two-stage (r_a), MNIST-on-grass 0/1 and 0–9 (descriptive)
 
+> **Status: executed.** Results and the adoption decision are in `REPORT_single_stage.md` (`e2ea115`). This is the plan as approved at the time, kept for the record.
+
 Your spec is kept as written. What I found in the code, and the decisions that follow from it, are marked **[code]**.
 
 ## A0. Goal and scope
