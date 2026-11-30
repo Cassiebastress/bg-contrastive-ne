@@ -1,0 +1,174 @@
+{
+  "rows": [
+    {
+      "seed": 0,
+      "n_targets": 5000,
+      "rows_same_set": 5000,
+      "rows_same_order": 4991,
+      "mismatches": [],
+      "time_s": {
+        "residual_search_k30": 0.7886110544204712,
+        "xi_b_search_k15": 0.7535463087260723
+      }
+    },
+    {
+      "seed": 1,
+      "n_targets": 5000,
+      "rows_same_set": 4996,
+      "rows_same_order": 4982,
+      "mismatches": [
+        {
+          "target": 822,
+          "only_residual_first15": [
+            2566
+          ],
+          "only_xi_b": [
+            1129
+          ],
+          "abs_distance_gap": 0.0,
+          "relative_distance_gap": 0.0
+        },
+        {
+          "target": 1087,
+          "only_residual_first15": [
+            1129
+          ],
+          "only_xi_b": [
+            2566
+          ],
+          "abs_distance_gap": 0.0,
+          "relative_distance_gap": 0.0
+        },
+        {
+          "target": 1638,
+          "only_residual_first15": [
+            1129
+          ],
+          "only_xi_b": [
+            2566
+          ],
+          "abs_distance_gap": 0.0,
+          "relative_distance_gap": 0.0
+        },
+        {
+          "target": 4764,
+          "only_residual_first15": [
+            4582
+          ],
+          "only_xi_b": [
+            3669
+          ],
+          "abs_distance_gap": 0.0,
+          "relative_distance_gap": 0.0
+        }
+      ],
+      "time_s": {
+        "residual_search_k30": 0.7620321717113256,
+        "xi_b_search_k15": 0.7516270130872726
+      }
+    },
+    {
+      "seed": 2,
+      "n_targets": 5000,
+      "rows_same_set": 4999,
+      "rows_same_order": 4971,
+      "mismatches": [
+        {
+          "target": 308,
+          "only_residual_first15": [
+            2506
+          ],
+          "only_xi_b": [
+            1970
+          ],
+          "abs_distance_gap": 0.0,
+          "relative_distance_gap": 0.0
+        }
+      ],
+      "time_s": {
+        "residual_search_k30": 0.7653272543102503,
+        "xi_b_search_k15": 0.7533775269985199
+      }
+    },
+    {
+      "seed": 3,
+      "n_targets": 5000,
+      "rows_same_set": 5000,
+      "rows_same_order": 4996,
+      "mismatches": [],
+      "time_s": {
+        "residual_search_k30": 0.7613065633922815,
+        "xi_b_search_k15": 0.7519416380673647
+      }
+    },
+    {
+      "seed": 4,
+      "n_targets": 5000,
+      "rows_same_set": 4999,
+      "rows_same_order": 4985,
+      "mismatches": [
+        {
+          "target": 4442,
+          "only_residual_first15": [
+            4506
+          ],
+          "only_xi_b": [
+            161
+          ],
+          "abs_distance_gap": 0.0,
+          "relative_distance_gap": 0.0
+        }
+      ],
+      "time_s": {
+        "residual_search_k30": 0.7628578525036573,
+        "xi_b_search_k15": 0.7520324997603893
+      }
+    },
+    {
+      "seed": 5,
+      "n_targets": 5000,
+      "rows_same_set": 5000,
+      "rows_same_order": 4998,
+      "mismatches": [],
+      "time_s": {
+        "residual_search_k30": 0.7646637782454491,
+        "xi_b_search_k15": 0.7544971592724323
+      }
+    }
+  ],
+  "all_sets_identical": false,
+  "environment": {
+    "python": "3.12.15",
+    "platform": "Linux-6.8.0-137-generic-x86_64-with-glibc2.39",
+    "cpu_model": "AMD EPYC 9474F 48-Core Processor",
+    "cpu_count": 192,
+    "torch": "2.14.1+cpu",
+    "torch_num_threads": 1,
+    "torch_deterministic_algorithms": false,
+    "packages": {
+      "numpy": "2.5.2",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.9.1",
+      "torchvision": "0.29.1+cpu",
+      "annoy": "1.17.3",
+      "matplotlib": "3.11.2",
+      "contrastive-ne": "0.4.0",
+      "contrastive": "1.2.0",
+      "umap-learn": "0.5.12",
+      "numba": "0.68.0",
+      "llvmlite": "0.50.0",
+      "pynndescent": "0.6.0",
+      "openTSNE": "1.0.4"
+    },
+    "contrastive_ne_upstream_commit": "d5f0b530f35be4d6247300a601fb5a860bc0a1c8",
+    "project_git": {
+      "head": "3a3b82201192a9f57c515b689ae094273a366c30",
+      "dirty": false
+    },
+    "hostname": "math-h100-r01.math.mcgill.ca",
+    "slurm_job_id": "6553",
+    "cne_device": "cpu",
+    "cuda": null,
+    "gpu": null
+  }
+}
