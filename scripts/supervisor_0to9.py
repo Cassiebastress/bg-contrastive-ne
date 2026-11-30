@@ -41,9 +41,9 @@ def runs():
     m_c, m_rc = sel["c"]["best_m_B"], sel["r_c"]["best_m_B"]
     old_c = json.loads((OLD_RAW / "selection.json").read_text())["best_m_B"]
     old_rc = json.loads((OLD_RES / "selection.json").read_text())["best_m_B"]
-    return {f"r_c_m{m_rc}": (rf"\BN{{}} ($m_B = {m_rc}$)", f"r_c_m{old_rc}"),
-            "r_a": (r"\methodname{} (no background negatives)", "r_a"),
-            f"c_m{m_c}": (rf"raw graph + background negatives ($m_B = {m_c}$)", f"c_m{old_c}"),
+    return {"r_a": (r"\methodname{}", "r_a"),
+            f"r_c_m{m_rc}": (rf"\BN{{}} ($m_B = {m_rc}$)", f"r_c_m{old_rc}"),
+            f"c_m{m_c}": (rf"raw graph + BN ($m_B = {m_c}$)", f"c_m{old_c}"),
             "a": ("plain Neg-t-SNE (raw graph)", "a"), "T1": ("t-SNE", "T1"), "T2": (r"PCA-50$\to$t-SNE", "T2"),
             "T3": (r"cPCA$\to$t-SNE (label-free $\alpha$)", "T3")}
 
@@ -83,8 +83,8 @@ def table():
     (DOC / "generated" / "tab_mnist09.tex").write_text("\n".join(lines) + "\n")
 
 
-FIG_RUNS = {"r_c": "BC-NE+BN ($m_B$ = {m})", "r_a": "BC-NE (no background negatives)",
-            "c": "raw graph + background negatives ($m_B$ = {m})", "T1": "t-SNE",
+FIG_RUNS = {"r_a": "BC-NE", "r_c": "BC-NE+BN ($m_B$ = {m})",
+            "c": "raw graph+BN ($m_B$ = {m})", "T1": "t-SNE",
             "T3": r"cPCA$\to$t-SNE (label-free $\alpha$)", "cPCA2D": r"cPCA-2D (label-free $\alpha$, post hoc)"}
 
 
