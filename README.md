@@ -199,6 +199,48 @@ python scripts/<phase>_assemble.py                       # REPORT_<phase>.md fro
 
 Their sources and SHA-256 checksums are in `data/MANIFEST.md`. Put them in `data/raw/`, then run `scripts/mnist_grass_manifest.py` and `scripts/mnist_grass_build.py`. Every run checks the dataset hash before using it.
 
+## The supervisor report and the repository
+
+The report (`docs/supervisor_report/`) uses plain names. This table maps them to the phases, internal run labels, detailed reports and results folders here.
+
+| name in the report | internal label | detailed report | results |
+|---|---|---|---|
+| additive benchmarks (orthogonal / overlapping / nonlinear), uniform control, spectrum reference | easy / medium / hard; runs (b), (d) | `REPORT.md` (Phase 4) | `results/phase4/` |
+| cPCA → Neg-t-SNE, cPCA-2D on the additive benchmarks | (e2), (e1) | `REPORT_phase5prep.md` | `results/phase5prep/` |
+| background negatives, ξ_B | (c); ξ_B | `REPORT.md` | `results/phase2/`, `results/phase4/` |
+| MNIST-on-grass, raw graph; t-SNE / PCA → t-SNE / cPCA → t-SNE | (c), (a); T1 / T2 / T3 | `REPORT_mnist_grass.md` | `results/mnist_grass/` |
+| BC-NE / BC-NE+BN; residual-graph grid | (r_a) / (r_c); Phase 1 | `REPORT_bsgraph.md` | `results/bsgraph/` |
+| MNIST-on-grass with ten digits | (r_c), (r_a), (c), (a); T1–T3 | `REPORT_mnist_grass_0to9.md` | `results/mnist_grass_0to9/` |
+| one run instead of two stages | r_a-single | `REPORT_single_stage.md` | `results/single_stage/` |
+| cPCA → t-SNE with α chosen using labels | T3\* | `REPORT_mnist_grass_0to9_t3grid.md` | `results/mnist_grass_0to9_t3grid/` |
+| cPCA-2D on MNIST-on-grass (scored afterwards) | — | — | `results/cpca2d_posthoc/` |
+| fainter digits | — | `REPORT_mnist_grass_opacity.md` | `results/mnist_grass_opacity/` |
+| single-cell RNA-seq | U2 (PCA-50 → UMAP) | `REPORT_scrna.md` | `results/scrna/` |
+
+**Pre-registration commits.** Each was made before the results it governs.
+
+| experiment | commit |
+|---|---|
+| additive benchmarks: protocol and decision rules | `dad1c09` |
+| global metrics and thresholds, before any cPCA result | `23459ff` |
+| MNIST-on-grass (raw graph): pre-registration; selection | `8f916ee`; `3dd613a` |
+| residual graph: graph-quality gate; embeddings | `3f0fc27`; `42bd31c` |
+| MNIST-on-grass, ten digits: pre-registration; selection | `a9329a6`; `9a3ec00` |
+| one run vs two stages: tolerances | `d6f7be0` |
+| tuned cPCA → t-SNE: pre-registration; selection | `2ddd9ca`; `dbd9de7` |
+| fainter digits: pre-registration; selection | `91fdb42`; `0e957e2` |
+| single-cell RNA-seq | `82ca18e` |
+
+**Environment.**
+- Python 3.12, PyTorch 2.14.1 (CPU), numpy 2.5.2, scipy 1.18.1 and scikit-learn 1.9.1.
+- `contrastive-ne` v0.4.0 (upstream commit `d5f0b53`), vendored with an 11-line hook.
+- openTSNE 1.0.4 for the t-SNE baselines, and umap-learn for the UMAP baseline.
+
+**Compute.**
+- **Synthetic experiments:** an Apple M3 laptop, 4 threads.
+- **MNIST-on-grass and single-cell:** the McGill Mathematics Slurm cluster (AMD EPYC 9474F, CPU only), 1 thread per run, 24 runs in parallel.
+- **Cross-platform check:** no comparison mixes the two platforms. Before use, the cluster was validated: two runs were bit-identical, and a synthetic benchmark rerun differed from the laptop by at most 0.027 in kNN accuracy (`results/mnist_grass/tables.md`).
+
 ## How the experiments are run
 
 The project follows a few strict conventions. They make the results trustworthy, and they explain some of the repo's structure.
