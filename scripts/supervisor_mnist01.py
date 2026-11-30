@@ -33,12 +33,13 @@ POSTHOC = ROOT / "results" / "cpca2d_posthoc" / "runs.csv"
 
 
 def panels():
-    """(title, embedding stem or None for cPCA-2D) in display order."""
+    """(title, embedding stem or None for cPCA-2D) in display order; BN = background negatives (the earlier
+    background-contrastive term)."""
     rc = f"r_c_m{json.loads((BSGRAPH / 'selection.json').read_text())['best_m_B']}"
     stem = f"confirmation_seed{FIG_SEED}_"
     return [("BC-NE", BSGRAPH / "runs" / f"{stem}r_a"),
-            ("BC-NE + background term", BSGRAPH / "runs" / f"{stem}{rc}"),
-            ("raw graph + background term", STORED / "runs" / f"{stem}{STORED_C}"),
+            ("BC-NE+BN", BSGRAPH / "runs" / f"{stem}{rc}"),
+            ("raw graph+BN", STORED / "runs" / f"{stem}{STORED_C}"),
             ("plain Neg-t-SNE", STORED / "runs" / f"{stem}a"),
             ("t-SNE", STORED / "runs" / f"{stem}T1"),
             ("PCA-50 → t-SNE", STORED / "runs" / f"{stem}T2"),
@@ -46,7 +47,7 @@ def panels():
             ("cPCA-2D*", None)]
 
 
-GRASS_ROW = ("BC-NE", "raw graph + background term", "t-SNE", "cPCA → t-SNE")
+GRASS_ROW = ("BC-NE", "raw graph+BN", "t-SNE", "cPCA → t-SNE")
 
 
 def load(stem):
@@ -96,7 +97,9 @@ def figure():
         sm = plt.cm.ScalarMappable(cmap="viridis", norm=plt.Normalize(brightness.min(), brightness.max()))
         pos = axes[2, 3].get_position()
         cax = fig.add_axes([0.935, pos.y0 + 0.01, 0.012, pos.height - 0.02])
-        fig.colorbar(sm, cax=cax).ax.tick_params(labelsize=7)
+        cb = fig.colorbar(sm, cax=cax)
+        cb.ax.tick_params(labelsize=7)
+        cb.set_label("grass brightness", fontsize=7.5)
         fig.savefig(DOC / "figures" / f"mnist01_seed{FIG_SEED}.png", dpi=300, bbox_inches="tight")
         plt.close(fig)
 
