@@ -332,13 +332,14 @@ The digit signal is present in the raw images (digit kNN accuracy 0.90, against 
 \label{fig:mnist}
 \end{figure}
 
+\clearpage
 \subsection{MNIST-on-grass with ten digits}
 \label{sec:mnist09}
 
-The same recipe with all ten digits, 500 images of each per seed; chance accuracy is 0.10. Only $m_B$ was re-selected ($m_B = 5$ for \BN{}, 20 for the raw graph). ARI uses $k = 10$.
+The same recipe with all ten digits, 500 images of each per seed; chance accuracy is 0.10. Only $m_B$ was re-selected ($m_B = 5$ for \BN{}, 20 for the raw graph). ARI uses $k = 10$. \Cref{tab:mnist09} and \cref{fig:mnist09} show every method.
 \begin{itemize}
   \item \textbf{The residual graph matters even more than with two digits.} \BN{} reaches 0.530 against 0.226 for raw graph+BN, and beats t-SNE and PCA-50$\to$t-SNE on every seed; both raw-graph runs fall below t-SNE. \methodname{} reaches 0.514; \BN{}'s small lead over it (mean $+0.016$) is the gain discussed in \cref{sec:dec-schedule}.
-  \item \textbf{It beats cPCA at its label-free $\alpha$} on every seed (0.530 and 0.514 vs 0.433). With $\alpha$ and the number of components tuned on labels, cPCA$\to$t-SNE does better (0.689); tuning that way needs labels, which \methodname{} does not use. The 2-D cPCA projection alone reaches only 0.269: ten digits do not fit in two linear dimensions.
+  \item \textbf{It beats cPCA at its label-free $\alpha$} on every seed (0.530 and 0.514 vs 0.433). With $\alpha$ and the number of components tuned on labels, cPCA$\to$t-SNE does better (0.689); tuning that way needs labels, which \methodname{} does not use. The 2-D cPCA projection alone reaches only 0.269: ten digits do not fit in two linear dimensions (\cref{fig:mnist09}, bottom right).
   \item \textbf{The residual-graph and cPCA maps remove the grass} (recall 0.003--0.004, against 0.14 for t-SNE), and ARI ranks the methods as accuracy does.
   \item \textbf{The absolute level is modest:} the same classifier reaches 0.91 on the clean digits, so much of the digit structure is still lost.
 \end{itemize}
