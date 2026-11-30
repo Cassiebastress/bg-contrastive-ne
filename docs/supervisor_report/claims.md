@@ -172,3 +172,4 @@ Each entry was checked against an authoritative record.
 | weinberger2023contrastivevi | Crossref, DOI 10.1038/s41592-023-01955-3 |
 | deng2009imagenet | Crossref, DOI 10.1109/CVPR.2009.5206848 |
 | lecun1998mnist | Crossref, DOI 10.1109/5.726791 |
+| zheng2017massively | Crossref, DOI 10.1038/ncomms14049 (33 authors; first four listed) |
