@@ -5,6 +5,7 @@
 \usepackage{amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage[hidelinks]{hyperref}
@@ -13,10 +14,9 @@
 % ---------------------------------------------------------------------------
 % Editing notes
 % - The method's name is set in one place: \methodname below.
-% - Claim-type labels are the five macros \cpub ... \cinterp. claims.md lists
-%   each claim with its source.
-% - "% source:" comments give the file each number comes from (paths relative
-%   to the repository root).
+% - "% source:" comments give the file each number comes from (paths relative to the repository root);
+%   claims.md lists every claim with its source.
+% - Generated tables (generated/) and figures (figures/) come from scripts/supervisor_*.py.
 % ---------------------------------------------------------------------------
 
 % Compact lists (no extra package needed).
@@ -42,13 +42,6 @@
 \newcommand{\methodname}{BC-NE}
 \newcommand{\BN}{\methodname{}+BN}
 
-\newcommand{\cpub}{\textit{\small (published)}}
-\newcommand{\cder}{\textit{\small (our derivation)}}
-\newcommand{\cpre}{\textit{\small (pre-registered)}}
-\newcommand{\cdesc}{\textit{\small (descriptive)}}
-\newcommand{\cinterp}{\textit{\small (interpretation)}}
-\newcommand{\todo}[1]{\textbf{[TODO: #1]}}
-
 \newcommand{\T}{^{T}}
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\xiB}{\xi_{B}}
@@ -56,40 +49,28 @@
 
 \title{Background-contrastive neighbor embedding:\\ method, evidence and open questions}
 \author{Cassia Bastress}
-\date{November 2026}
+\date{December 2026}
 
 \begin{document}
 \maketitle
 
+\begin{abstract}
+Contrastive dimensionality reduction asks for a low-dimensional view of a \emph{target} dataset that shows the structure it does not share with a \emph{background} dataset. We present background-contrastive neighbor embedding (\methodname{}), a neighbor embedding for this task. For each target point, \methodname{} removes the mean and the top principal directions of its nearest background points, builds the $k$-nearest-neighbor graph on these residuals, and embeds that graph with Neg-t-SNE. We derive the optimum of negative sampling under a general noise distribution, which motivated the method's earlier form: extra negative samples drawn from points with similar backgrounds. We then show why moving the background into the neighbor graph works better. On MNIST digits overlaid on grass, \methodname{} separates the digits and removes the grass, beats t-SNE-based baselines, ties contrastive PCA (cPCA) at its label-free setting with two digits and beats it with ten, and keeps faint digits apart after t-SNE loses them. On single-cell RNA-seq data it is as accurate as the best label-free baselines and is the only map that separates the two samples globally. cPCA with its contrast parameter tuned on labels remains competitive throughout.
+\end{abstract}
+
 % =====================================================================
-\section{Summary}
-\label{sec:summary}
+\section{Introduction}
+\label{sec:intro}
 
-This report describes the current state of the method, the reasoning and evidence behind each design decision, what it has been tested on, and what remains open.
+Many datasets mix the structure of interest with variation that is also present in a reference dataset. Contrastive PCA (cPCA) \cite{abid2018cpca} addresses this linearly: it finds directions with high variance in the target and low variance in the background. Neighbor embeddings such as t-SNE \cite{vandermaaten2008tsne} and UMAP \cite{mcinnes2018umap} capture nonlinear and local structure, but they have no notion of a background. This project asks how a neighbor embedding can use a background dataset.
 
-\paragraph{The method.} \methodname{} embeds a target dataset $X_T$ in two dimensions while suppressing variation that it shares with a background dataset $X_B$. Its core is a \emph{background-suppressed neighbor graph}. For each target point, the method takes its nearest background points, subtracts their mean and their top few principal directions, and builds the $k$-nearest-neighbor (kNN) graph on what remains. The graph is then embedded with two-stage Neg-t-SNE, a negative-sampling neighbor embedding \cite{damrich2023tsne}. Optionally, the method adds \emph{background negatives}: extra repulsion between target points whose background neighborhoods overlap. We write \methodname{} for the method without background negatives and \BN{} for the method with them.
-
-\paragraph{Key findings.}
+The report makes three contributions.
 \begin{enumerate}
-  \item \textbf{The residual graph is what makes the method work.} MNIST-on-grass is a real-image benchmark: MNIST digits overlaid on grass photographs. On it, \BN{} beats the method's earlier form, which used background negatives on the raw kNN graph, on every confirmation seed. Digit kNN accuracy is 0.973 vs 0.931 \cpre. With all ten digits the gap is wider: 0.530 vs 0.226 \cpre. Without background negatives, the residual graph alone raises plain Neg-t-SNE by 0.10--0.13 \cdesc.
-  % source: results/bsgraph/tables_phase2.md, results/bsgraph/comparisons.json
-  \item \textbf{Background negatives add little once the graph is background-suppressed.} With two digits, \BN{} and \methodname{} differ by at most 0.002 per seed, with one exact tie \cpre. With ten digits the difference is small (+0.016 on average), and we do not treat it as a real gain \cinterp.
-  \item \textbf{On MNIST-on-grass with two digits the method ties contrastive PCA (cPCA) followed by t-SNE, and is more stable across seeds.} Neither is consistently better \cpre. Across seeds, \BN{} ranges over 0.972--0.974 and cPCA$\to$t-SNE over 0.941--0.979 \cdesc.
-  \item \textbf{Global cPCA wins when the background is additive.} If target $=$ signal $+$ independent background, the difference of the target and background covariances is exactly the signal covariance \cder. Accordingly, cPCA followed by a neighbor embedding beats raw-graph background negatives on every additive benchmark we ran: synthetic \cdesc{} and real \cpre. With ten digits, cPCA$\to$t-SNE at its label-free $\alpha$ falls behind the method (0.433 vs 0.530) \cpre, but with $\alpha$ tuned on labels it is ahead (0.689) \cdesc. Tuning $\alpha$ that way needs labels, which real data does not have, so it is not a realistic setting \cinterp.
+  \item \textbf{The method} (\cref{sec:method}). \methodname{} suppresses the background in the neighbor graph itself, through a local residual computed from each target point's nearest background points, and embeds that graph with Neg-t-SNE \cite{damrich2023tsne}.
+  \item \textbf{Theory} (\cref{sec:background,sec:development}). We extend the optimum of negative sampling to a general noise distribution, connect the residual to a local contrastive PCA, and use a population identity to explain when global cPCA is already enough.
+  \item \textbf{How the method developed, and the evidence} (\cref{sec:development,sec:evidence}). The method began as an extra background-contrastive term in the loss; we show why the background was moved into the graph, and test the final method on synthetic data, MNIST-on-grass and single-cell RNA-seq data.
 \end{enumerate}
-
-\paragraph{Main open question.} The residual graph has so far been tested only on MNIST-on-grass. That dataset's background is additive, so global cPCA already does about as well. The residual graph's intended advantage is suppressing a background that no single global projection can remove. That advantage has not yet been tested on real data with a non-additive background (\cref{sec:gaps}).
-
-\paragraph{How to read this report.} \Cref{sec:setup} sets out the problem, data and evaluation; \cref{sec:background,sec:method} give the background and the method; \cref{sec:decisions} covers the design decisions and their evidence; \cref{sec:evidence} presents the full results; and \cref{sec:gaps,sec:next} cover what is untested and what comes next.
-
-Every claim carries one of five labels:
-\begin{itemize}
-  \item \cpub{}: a cited result;
-  \item \cder{}: derived here, not taken from the literature;
-  \item \cpre{}: a verdict under a rule committed before the results existed;
-  \item \cdesc{}: a measurement with no verdict attached;
-  \item \cinterp{}: our explanation, not directly tested.
-\end{itemize}
+The code, every result and a detailed report for each experiment are in a public repository.\footnote{\url{https://github.com/Cassiebastress/bg-contrastive-ne}}
 
 % =====================================================================
 \section{Problem, data and evaluation}
@@ -97,96 +78,62 @@ Every claim carries one of five labels:
 
 \subsection{Problem and notation}
 
-We have a \emph{target} dataset $X_T \in \R^{n_T\times D}$ and a \emph{background} dataset $X_B \in \R^{n_B\times D}$ in the same feature space. The background contains only nuisance variation. The target contains the same kind of nuisance variation plus a target-specific \emph{signal}. The goal is a two-dimensional embedding of the target points whose neighborhoods reflect the signal rather than the background. This is the neighbor-embedding analogue of contrastive PCA \cite{abid2018cpca}. cPCA finds directions with high target variance and low background variance: the top eigenvectors of $C_T - \alpha C_B$ for a contrast parameter $\alpha \ge 0$.
+We have a \emph{target} dataset $X_T \in \R^{n_T\times D}$ and a \emph{background} dataset $X_B \in \R^{n_B\times D}$ in the same feature space. The background contains only nuisance variation. The target contains the same kind of nuisance variation plus a target-specific \emph{signal}. The goal is a two-dimensional embedding of the target points whose neighborhoods reflect the signal rather than the background. This is the neighbor-embedding analogue of cPCA, which finds the top eigenvectors of $C_T - \alpha C_B$ for a contrast parameter $\alpha \ge 0$.
 
 \paragraph{Notation.}
 \begin{itemize}
   \item \textbf{Embedding:} $y_i \in \R^2$ is the embedding of target point $i$, and $d_{ij} = \|y_i - y_j\|$. The Cauchy kernel is $\phi(d) = 1/(1+d^2)$, and $q_{ij} = \phi(d_{ij})$ is the model similarity.
-  \item \textbf{Graph and sampling:} $p_{ij}$ is the uniform distribution over the directed edges of the symmetrized kNN graph of the targets ($k = 15$). $\xi$ is a noise distribution over pairs. $m$ and $m_B$ are the numbers of uniform and background negatives per edge.
-  \item \textbf{Residual graph:} $\kloc$ is the number of background neighbors used to form the residual, and $r$ the number of local background directions removed.
-  \item \textbf{Covariances:} $C_T$ and $C_B$ are the covariances of $X_T$ and $X_B$, and $C_S$ and $C_G$ are those of the signal and background components. $Q\T$ is the transpose of $Q$.
+  \item \textbf{Graph and sampling:} $p_{ij}$ is the uniform distribution over the directed edges of the symmetrized kNN graph of the targets ($k = 15$). $\xi$ is a noise distribution over pairs, and $m$ is the number of negatives per edge.
+  \item \textbf{Background neighbors:} $N_B(i)$ is the set of $x_i$'s nearest background points; $\kloc$ is its size, and $r$ the number of local background directions removed.
+  \item \textbf{Covariances:} $C_T$ and $C_B$ are the covariances of $X_T$ and $X_B$, and $C_S$ and $C_G$ those of the signal and background components.
 \end{itemize}
 
 \subsection{Datasets}
 \label{sec:data}
 
-\paragraph{Synthetic benchmarks.} The synthetic benchmarks share one template: $n_T = n_B = 5000$ points in $D = 50$ dimensions, with isotropic noise of standard deviation 0.1.
-\begin{itemize}
-  \item \textbf{Background:} six equal-weight Gaussian clusters, with centers on a regular simplex of edge 30 in a 5-dimensional latent space.
-  \item \textbf{Signal:} four groups, with centers on a simplex of edge 6 in a 3-dimensional latent space, scaled by a strength $\rho$.
-  \item \textbf{Choice of $\rho$:} the largest value at which plain Neg-t-SNE still hides the signal. A benchmark is \emph{valid} only if plain Neg-t-SNE leaves signal kNN accuracy at or below 0.50 and background accuracy at or above 0.90, while the clean signal alone is separable (accuracy at least 0.95).
-\end{itemize}
-\Cref{tab:benchmarks} lists the benchmarks. Labels for signal group and background cluster are used only for evaluation.
-
 \begin{table}[htbp]
 \centering
 \small
-\caption{The benchmarks used in this report.}
+\caption{The datasets in this report. Signal labels are used only for evaluation.}
 \label{tab:benchmarks}
-\begin{tabular}{p{3.3cm}p{6.6cm}p{5.2cm}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{4.5cm}}
   \toprule
   name & construction & what it tests \\
   \midrule
-  additive (orthogonal, overlapping, nonlinear) & $x_T = \rho A z_s + B(z_b) + \varepsilon$, $x_B = B(z_b') + \varepsilon$. Orthogonal: signal and background spans orthogonal. Overlapping: half the signal span inside the background span. Nonlinear: $B$ a random tanh network. $\rho = 0.2, 0.2, 0.3$. & whether background negatives beat simple controls \\
-  MNIST-on-grass (real) & digits 0/1 (and 0--9) at 25\% intensity added to $28\times28$ grass patches; background $=$ grass patches & real images, additive background \\
+  additive synthetic (orthogonal, overlapping, nonlinear) & $x_T = \rho A z_s + B(z_b) + \varepsilon$, $x_B = B(z_b') + \varepsilon$: four signal groups, six background clusters, $D = 50$, $n_T = n_B = 5000$. Orthogonal: signal and background spans orthogonal; overlapping: half the signal span inside the background span; nonlinear: $B$ a random tanh network. & the earlier form against controls \\
+  MNIST-on-grass & MNIST digits 0/1 (or 0--9) \cite{lecun1998mnist} at 25\% intensity added to $28\times28$ grass patches \cite{deng2009imagenet}; background $=$ grass patches; 5000 + 5000 images per seed. A variant lowers the digit intensity. & real images, additive background \\
+  single-cell RNA-seq & bone marrow cells of a leukemia patient before and after transplant (target, 7898 cells) and of a healthy donor (background, 1985 cells) \cite{zheng2017massively}; 500 genes & real data, structured background \\
   \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{MNIST-on-grass.} This follows the construction of the cPCA paper \cite{abid2018cpca}:
-\begin{itemize}
-  \item \textbf{Images:} MNIST digits 0 and 1 \cite{lecun1998mnist}, at 25\% intensity, added to random $28\times 28$ grayscale patches cut from 1274 ImageNet grass photographs \cite{deng2009imagenet}.
-  \item \textbf{Target and background:} drawn from two disjoint halves of the photographs.
-  \item \textbf{Seeds:} each seed has 5000 target and 5000 background images.
-  \item \textbf{Recipe:} the authors' notebook, with five documented changes made for determinism and provenance.
-  \item \textbf{Ten digits:} a second version uses all ten digits, 500 of each per seed (\cref{sec:mnist09}).
-\end{itemize}
-The grass is added independently of the digit, so this dataset is additive.
+\Cref{tab:benchmarks} lists the data. MNIST-on-grass follows the cPCA paper's construction \cite{abid2018cpca}, with target and background patches cut from disjoint halves of 1274 ImageNet grass photographs. The grass is added independently of the digit, so this dataset is additive. In the synthetic data, the signal strength $\rho$ is the largest value at which plain Neg-t-SNE still hides the signal. Synthetic and MNIST datasets are regenerated from a seed, which also seeds every run on them.
 
-\subsection{Evaluation protocol}
+\subsection{Evaluation}
 \label{sec:protocol}
 
-\paragraph{Pre-registration and seeds.} Every experiment was pre-registered: its runs, decision rules and predictions were committed to the repository before the results they govern (\cref{app:repro}). Each dataset is generated from a seed, which also seeds every run on it. Settings such as $m_B$ are chosen on \emph{selection seeds} 0--2. Verdicts use fresh \emph{confirmation seeds}, usually 3--5.
-
-\paragraph{The verdict rule.} Runs are paired by seed. ``X beats Y, consistent across 3 paired seeds'' means that the mean difference is positive \emph{and} every per-seed difference is positive. Anything else is reported as ``not consistent'', and no $p$-values are reported. In every experiment, reruns were checked to be bit-identical, and runs were flagged for collapse or fragmentation (none was flagged).
-
-\paragraph{Metrics.} Both metrics are computed on the 2-D embedding.
+All metrics are computed on the 2-D embedding of the target points.
 \begin{itemize}
-  \item \emph{Signal kNN accuracy}: a 15-nearest-neighbor classifier predicting the signal label, with stratified 5-fold cross-validation. On MNIST-on-grass this is \emph{digit kNN accuracy}.
-  \item \emph{Recall vs grass}: the fraction of a point's 15 embedding neighbors that are also among its 15 nearest images by grass patch. Lower is better.
+  \item \textbf{Signal kNN accuracy:} a 15-nearest-neighbor classifier predicting the signal label (the digit, or pre vs post transplant), with stratified 5-fold cross-validation.
+  \item \textbf{Recall vs grass:} the fraction of a point's 15 embedding neighbors that are also among its 15 nearest images by grass patch. Lower means the grass has been removed.
+  \item \textbf{ARI:} the adjusted Rand index between the signal labels and $k$-means clusters of the embedding, with $k$ the number of signal groups. It measures whether the signal groups form separate global clusters.
 \end{itemize}
-
-\paragraph{Controls.}
-\begin{center}
-\small
-\begin{tabular}{ll}
-  \toprule
-  control & rules out that the gain comes from \\
-  \midrule
-  plain Neg-t-SNE & (baseline) \\
-  uniform extra negatives (same number, drawn uniformly) & more repulsion \\
-  t-SNE-end spectrum reference ($\bar Z = 100n$, i.e.\ $c = 500/n$) & a shift along the attraction--repulsion spectrum \\
-  cPCA$\to$Neg-t-SNE, cPCA$\to$t-SNE & linear background suppression \\
-  cPCA-2D (the 2-D cPCA projection) & linear suppression alone \\
-  t-SNE, PCA$\to$t-SNE & standard practice \\
-  \bottomrule
-\end{tabular}
-\end{center}
+Settings with a free parameter were chosen on seeds 0--2 and evaluated on fresh seeds 3--5. Runs are compared per seed; ``A beats B on every seed'' means that A is ahead on each seed. Every experiment was specified in advance, and every rerun was checked to be bit-identical.
 
 % =====================================================================
 \section{Background: neighbor embeddings as contrastive learning}
 \label{sec:background}
 
-t-SNE \cite{vandermaaten2008tsne} and UMAP \cite{mcinnes2018umap} can both be written as attraction along kNN edges plus repulsion between other pairs. In t-SNE the repulsion comes from normalizing $q$ over all pairs; in UMAP it comes from sampled noise pairs \cpub{} \cite{damrich2023tsne}. The balance between the two forces places a method on an attraction--repulsion spectrum, running from t-SNE-like to UMAP-like embeddings \cpub{} \cite{bohm2022spectrum}.
+t-SNE \cite{vandermaaten2008tsne} and UMAP \cite{mcinnes2018umap} can both be written as attraction along kNN edges plus repulsion between other pairs. In t-SNE the repulsion comes from normalizing $q$ over all pairs; in UMAP it comes from sampled noise pairs \cite{damrich2023tsne}. The balance between the two forces places a method on an attraction--repulsion spectrum, running from t-SNE-like to UMAP-like embeddings \cite{bohm2022spectrum}.
 
 Damrich et al.\ \cite{damrich2023tsne} make this precise through contrastive learning. Both estimators below sample positive pairs from $p$ and noise pairs from $\xi$, and train a classifier to tell them apart.
 \begin{itemize}
-  \item \textbf{Noise-contrastive estimation (NCE).} The classifier is $q_\theta/(q_\theta + m\xi)$. At the optimum $q_\theta = p$, whatever the full-support noise distribution \cpub{} (\cite{gutmann2010nce}; Theorem~1 of \cite{damrich2023tsne}).
-  \item \textbf{Negative sampling} \cite{mikolov2013word2vec,levy2014neural}. The classifier is $q_\theta/(q_\theta + 1)$: the noise probability does not appear in it. Corollary~2 of \cite{damrich2023tsne} shows that, with uniform noise over the $|X|$ pairs, negative sampling learns a rescaled distribution $q = (|X|/m)\,p$ \cpub.
+  \item \textbf{Noise-contrastive estimation (NCE).} The classifier is $q_\theta/(q_\theta + m\xi)$. At the optimum $q_\theta = p$, whatever the full-support noise distribution (\cite{gutmann2010nce}; Theorem~1 of \cite{damrich2023tsne}).
+  \item \textbf{Negative sampling} \cite{mikolov2013word2vec,levy2014neural}. The classifier is $q_\theta/(q_\theta + 1)$: the noise probability does not appear in it. Corollary~2 of \cite{damrich2023tsne} shows that, with uniform noise over the $|X|$ pairs, negative sampling learns a rescaled distribution $q = (|X|/m)\,p$.
 \end{itemize}
-Neg-t-SNE is negative sampling with the Cauchy kernel. In the \texttt{contrastive-ne} package its classifier is $q/(q+c)$ for a constant $c$, with default $c = 1$. Moving $c$ moves the embedding along the spectrum \cpub{} \cite{damrich2023tsne}.
+Neg-t-SNE is negative sampling with the Cauchy kernel. In the \texttt{contrastive-ne} package its classifier is $q/(q+c)$ for a constant $c$, with default $c = 1$. Moving $c$ moves the embedding along the spectrum \cite{damrich2023tsne}.
 
-\paragraph{Extension to a general noise distribution} \cder. Corollary~2 assumes uniform noise. Background negatives make the noise non-uniform, so we need the optimum for a general $\xi$. The expected negative-sampling loss with classifier $q/(q+c)$ is
+\paragraph{Extension to a general noise distribution.} Corollary~2 assumes uniform noise. A background-informed noise distribution is not uniform, so we derive the optimum for a general $\xi$. The expected negative-sampling loss with classifier $q/(q+c)$ is
 \begin{equation}
   \mathcal{L}(q) = \sum_{x} \Big[ -p(x)\log\frac{q(x)}{q(x)+c} \;-\; m\,\xi(x)\log\frac{c}{q(x)+c} \Big],
 \end{equation}
@@ -199,82 +146,48 @@ where the sum runs over pairs $x = (i,j)$. Treat each $q(x)$ as a free variable 
 \end{equation}
 For $p(x) > 0$ the loss tends to $+\infty$ both as $q \to 0$ and as $q \to \infty$, so this stationary point is the minimum. With uniform $\xi = 1/|X|$ and $c = 1$, \cref{eq:qstar} recovers Corollary~2.
 
-With background negatives, each edge with head $i$ draws $m$ uniform negatives and $m_B$ negatives from $\xiB(i,\cdot)$, the latter weighted by $\gamma$ in the loss. The expected noise weight on a pair is then $m\,\xi_U(i,j) + \gamma\, m_B\, \tilde\xi_B(i,j)$, where $\tilde\xi_B(i,j) = p_i\,\xiB(i,j)$ and $p_i$ is the head marginal of $p$. The same calculation gives
+Suppose each edge with head $i$ draws $m$ uniform negatives and, in addition, $m_B$ negatives from a distribution $\xiB(i,\cdot)$, the latter weighted by $\gamma$ in the loss. The expected noise weight on a pair is then $m\,\xi_U(i,j) + \gamma\, m_B\, \tilde\xi_B(i,j)$, where $\tilde\xi_B(i,j) = p_i\,\xiB(i,j)$ and $p_i$ is the head marginal of $p$. The same calculation gives
 \begin{equation}
   q^*_{ij} = \frac{c\,p_{ij}}{m\,\xi_U(i,j) + \gamma\, m_B\, \tilde\xi_B(i,j)} .
   \label{eq:qstar-bg}
 \end{equation}
-Pairs that the background explains, i.e.\ those with large $\tilde\xi_B$, receive a smaller target similarity, so they are pushed apart. This includes kNN edges whose endpoints are close for background reasons.
+Pairs with large $\tilde\xi_B$ receive a smaller target similarity, so they are pushed apart, including kNN edges whose endpoints are close for background reasons. The derivation is idealized: it treats each $q_{ij}$ as free, which a 2-D embedding cannot do exactly; it replaces sampling by expectations; it assumes the package's in-batch negatives are uniform over pairs; and it ignores the package's clamping of the classifier output to $[10^{-4},1]$.
 
-The derivation is idealized. It assumes:
-\begin{itemize}
-  \item that each $q_{ij}$ can be set freely, which a 2-D embedding cannot do exactly;
-  \item that expectations replace sampling;
-  \item that the package's in-batch uniform negatives are uniform over pairs;
-  \item no clamping (the package clamps the classifier output to $[10^{-4},1]$).
-\end{itemize}
-
-\paragraph{UMAP.} Lemma~3 of \cite{damrich2023tsne} shows that UMAP is negative sampling with the model $1/d_{ij}^2$ in place of the Cauchy kernel. Its repulsion therefore diverges as $d \to 0$, while Neg-t-SNE's stays bounded \cpub.
+\paragraph{UMAP.} Lemma~3 of \cite{damrich2023tsne} shows that UMAP is negative sampling with the model $1/d_{ij}^2$ in place of the Cauchy kernel. Its repulsion therefore diverges as $d \to 0$, while Neg-t-SNE's stays bounded.
 
 % =====================================================================
 \section{The method}
 \label{sec:method}
 
-\Cref{alg:method} summarizes the full pipeline. This section specifies each step.
+\Cref{alg:method} summarizes \methodname{}. It has two steps: a background-suppressed neighbor graph, and a standard Neg-t-SNE embedding of that graph.
 
-\subsection{Background-suppressed (residual) neighbor graph}
+\subsection{Background neighbors and the residual graph}
 \label{sec:residual}
 
-For each target point $x_i$ we find its $\kloc$ nearest background points $N_B(i) \subset X_B$ by exact Euclidean search. Let $\mu_i$ be their mean, and let $V_i \in \R^{D\times r}$ be the top $r$ right singular vectors of the centered neighbors $\{b - \mu_i : b \in N_B(i)\}$. The residual of $x_i$ is
+For each target point $x_i$ we find its $\kloc$ nearest background points $N_B(i) \subset X_B$, by exact Euclidean search on the raw features. These are the same background neighbors that the method's earlier form used for its background-contrastive term (\cref{sec:dev-bn}). That term used each target's $k_B = 15$ nearest background points; they are the first 15 of the $\kloc = 30$ used here, and the two searches return identical sets on every point of an MNIST-on-grass dataset we checked. The earlier form used $N_B(i)$ to decide which target pairs to push apart; \methodname{} uses it to estimate the background locally around $x_i$.
+
+Let $\mu_i$ be the mean of $N_B(i)$, and let $V_i \in \R^{D\times r}$ be the top $r$ right singular vectors of the centered neighbors $\{b - \mu_i : b \in N_B(i)\}$. The residual of $x_i$ is
 \begin{equation}
   \tilde x_i = (I - V_i V_i\T)(x_i - \mu_i).
   \label{eq:residual}
 \end{equation}
-The attraction graph is the exact $k = 15$ nearest-neighbor graph of the residuals, symmetrized by union and with binary weights.
+The attraction graph is the exact $k = 15$ nearest-neighbor graph of the residuals, symmetrized by union, with binary weights.
 
-The defaults are $\kloc = 30$ and $r = 2$. They were selected on one dataset, and the choice barely mattered there (\cref{sec:dec-defaults}). The residual is invariant to sign flips of the columns of $V_i$. It needs neither a clustering of the background nor a global projection. Only the graph changes: the initialization and the background negatives, if used, are computed on the raw features.
-% source: method/residual_graph.py; results/bsgraph/preregistration_phase2.md
+\paragraph{Connection to a local contrastive PCA.} Let $C_{B,i}$ be the covariance of $N_B(i)$. For any $\alpha > 0$, the top $D - r$ eigenvectors of $I - \alpha C_{B,i}$ span the complement of the top $r$ eigenvectors of $C_{B,i}$. So \cref{eq:residual} is the projection of $x_i - \mu_i$ onto a local contrastive PCA subspace in which the target covariance is replaced by the identity. It differs from cPCA in four ways: it uses no target covariance, it keeps all $D - r$ remaining dimensions instead of reducing them, it centers at the local background mean, and it uses a different projection for every target point.
 
-\subsection{Two-stage Neg-t-SNE}
+\paragraph{Defaults.} $\kloc = 30$ and $r = 2$, chosen on MNIST-on-grass, where the choice barely mattered (\cref{sec:dev-defaults}). The residual is invariant to sign flips of the columns of $V_i$. It needs neither a clustering of the background nor a global projection. Only the graph uses the residuals; the initialization is computed on the raw features.
+% source: method/residual_graph.py; results/bsgraph/preregistration_phase2.md; neighbor-set check: one-off cluster job 6280
+% (MNIST-on-grass 0/1 seed 3: knn_indices k=30 float64 vs k=15 float32, sets identical for all 5000 targets; not saved in results/)
 
-We use Neg-t-SNE \cite{damrich2023tsne} as implemented in \texttt{contrastive-ne} v0.4.0, non-parametric, with the package defaults:
-\begin{itemize}
-  \item $m = 5$ negatives per edge, drawn from the current minibatch;
-  \item $c = 1$;
-  \item minibatches of $2^{15}$ directed edges;
-  \item SGD with learning rate 1, annealed linearly to 0;
-  \item elementwise gradient clipping at $\pm4$.
-\end{itemize}
-Every embedding is initialized from the first two principal components, scaled so that the first has standard deviation 1. This initialization is recommended for preserving global structure \cpub{} \cite{kobak2021init,damrich2023tsne}.
+\subsection{Embedding}
 
-Training is two separate fits on the same graph. Stage~1 runs 250 epochs from the PCA initialization. Stage~2 runs 500 epochs starting exactly from the Stage~1 embedding, with a fresh learning-rate annealing. Background negatives, when used, are active in Stage~2 only.
-
-We use two separate fits rather than the package's built-in early-exaggeration phase, which does nothing at its negative-sampling defaults \cdesc. They give an exact, reproducible handoff. The warm-up was meant to let a global layout form before the background term acts \cinterp. Without background negatives it turns out to be unnecessary (\cref{sec:dec-schedule}); with them, no single-stage schedule has been compared.
-
-\subsection{Optional background negatives}
-\label{sec:xib}
-
-The background-negative distribution $\xiB$ pairs target points that look similar for background reasons. It is built in four steps.
-\begin{enumerate}
-  \item \textbf{Background neighbors.} For each target point $i$, find its $k_B = 15$ nearest background points $N_B(i)$.
-  \item \textbf{Scores.} Score each pair of target points by the Jaccard overlap $s_B(i,j) = |N_B(i)\cap N_B(j)|/|N_B(i)\cup N_B(j)|$.
-  \item \textbf{Partners.} Keep the top $L = 30$ partners of each point. Ties with the 30th are kept, up to $2L$; beyond that cap, a seeded random draw decides, never target distance.
-  \item \textbf{Distribution.} Set $\xiB(i,\cdot) \propto s_B(i,\cdot)$. Target kNN edges are not excluded.
-\end{enumerate}
-
-For each kNN edge with head $i$, Stage~2 adds $m_B$ negatives $b \sim \xiB(i,\cdot)$, with the loss term
-\begin{equation}
-  -\gamma \sum_{b=1}^{m_B} \log\Big(1 - \frac{\phi_{ib}}{\phi_{ib}+c}\Big), \qquad \gamma = 1.
-\end{equation}
-The term uses the same $c$, kernel and clamping as the package's own negatives. A unit test confirms that one background negative and one uniform negative at the same distance contribute identical loss and gradient.
-
-By \cref{eq:qstar-bg}, the term lowers the target similarity of pairs with overlapping background neighborhoods \cder. Loosely, the embedding learns ``target similarity divided by background similarity'' \cinterp.
+The graph is embedded with Neg-t-SNE \cite{damrich2023tsne} as implemented in \texttt{contrastive-ne} v0.4.0, non-parametric, in one run of 750 epochs with the package defaults: $m = 5$ negatives per edge drawn from the current minibatch, $c = 1$, minibatches of $2^{15}$ directed edges, SGD with learning rate 1 annealed linearly to 0, and elementwise gradient clipping at $\pm4$. The embedding is initialized from the first two principal components of $X_T$, scaled so that the first has standard deviation 1, which helps preserve global structure \cite{kobak2021init,damrich2023tsne}.
 
 \begin{algorithm}[htbp]
-\caption{\methodname{} (with optional background negatives)}
+\caption{\methodname{}}
 \label{alg:method}
 \begin{algorithmic}[1]
-\Require targets $X_T$, background $X_B$; $\kloc=30$, $r=2$, $k=15$; optional $m_B$
+\Require targets $X_T$, background $X_B$; $\kloc=30$, $r=2$, $k=15$
 \For{each target $x_i$}
   \State $N_B(i) \gets$ the $\kloc$ nearest rows of $X_B$ to $x_i$
   \State $\mu_i \gets$ mean of $N_B(i)$;\; $V_i \gets$ top-$r$ right singular vectors of $N_B(i) - \mu_i$
@@ -282,199 +195,127 @@ By \cref{eq:qstar-bg}, the term lowers the target similarity of pairs with overl
 \EndFor
 \State $G \gets$ exact $k$-NN graph of $\{\tilde x_i\}$, union-symmetrized, binary
 \State $Y_0 \gets$ first two principal components of $X_T$, scaled so the first has std 1
-\State $Y_1 \gets$ Neg-t-SNE$(G$, init $Y_0$, 250 epochs$)$
-\If{$m_B > 0$}
-  \State build $\xiB$ from Jaccard overlaps of the $k_B$-nearest background sets (raw features)
-\EndIf
-\State $Y \gets$ Neg-t-SNE$(G$, init $Y_1$, 500 epochs, plus $m_B$ negatives per edge from $\xiB$ if $m_B>0)$
+\State $Y \gets$ Neg-t-SNE$(G$, init $Y_0$, 750 epochs$)$
 \State \Return $Y$
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Implementation}
-
-\begin{itemize}
-  \item \textbf{Package changes:} an 11-line hook in the vendored package lets the trainer add a term to each batch loss.
-  \item \textbf{Graphs:} all kNN graphs are exact and built once per dataset. The package's own approximate graph is unseeded, so it is not used.
-  \item \textbf{Determinism:} every fit runs with deterministic algorithms and seeded generators. The background sampler has its own generator, so with background negatives turned off the result is bit-identical to the unmodified package.
-\end{itemize}
-
-\paragraph{Computational cost} \cder. With $n$ targets, $n_B$ background points and $D$ features:
+\subsection{Implementation and cost}
 \label{sec:cost}
+
+All kNN graphs are exact and built once per dataset; the package's own approximate graph is unseeded, so it is not used. Every fit runs with deterministic algorithms and seeded generators. With $n$ targets, $n_B$ background points and $D$ features:
 \begin{itemize}
-  \item \textbf{Neighbor searches:} t-SNE, UMAP and Neg-t-SNE each need one target-to-target kNN search. \methodname{} adds one target-to-background search ($\kloc$ neighbors), and background negatives one more ($k_B$). With exact brute-force search, as used here, each costs $O(n(n+n_B)D)$. Approximate search, as the standard packages use, applies to them equally.
+  \item \textbf{Neighbor searches:} t-SNE, UMAP and Neg-t-SNE each need one target-to-target kNN search; \methodname{} adds one target-to-background search. With exact brute-force search, as used here, each costs $O(n(n+n_B)D)$. Approximate search applies to both equally.
   \item \textbf{Residuals:} one SVD of a $\kloc \times D$ matrix per target, $O(n\,\kloc^2 D)$, linear in $n$.
-  \item \textbf{Training:} each epoch costs $O(nk(m+m_B))$, linear in $n$, as for Neg-t-SNE and UMAP.
-  \item \textbf{$\xiB$:} overlaps are counted through shared background neighbors. This is linear in $n$ unless some background point is a neighbor of a growing number of targets.
+  \item \textbf{Training:} each epoch costs $O(nkm)$, linear in $n$, as for Neg-t-SNE and UMAP.
 \end{itemize}
-The method is therefore in the same complexity class as Neg-t-SNE, UMAP and t-SNE: the neighbor searches dominate, and everything else is linear in $n$. In practice ($n = 5000$, $D = 784$, one CPU thread; \cref{tab:mnist09}), \methodname{} took about as long as plain Neg-t-SNE (62--79\,s vs 68--75\,s), so the residual graph adds little. Background negatives with $m_B = 5$ roughly doubled the time (139--151\,s), and openTSNE's t-SNE was faster (34--41\,s) \cdesc.
-% source: method/residual_graph.py, method/xi_b.py, common/knn.py; times: docs/supervisor_report/generated/tab_mnist09.tex
+The method is therefore in the same complexity class as Neg-t-SNE, UMAP and t-SNE. In practice ($n = 5000$, $D = 784$, one CPU thread), \methodname{} took about as long as plain Neg-t-SNE (62--79\,s vs 68--75\,s), and openTSNE's t-SNE was faster (34--41\,s).
+% source: method/residual_graph.py, common/knn.py; times: docs/supervisor_report/generated/tab_mnist09.tex
 
 % =====================================================================
-\section{Design decisions and their evidence}
-\label{sec:decisions}
+\section{How the method developed}
+\label{sec:development}
 
-This section takes each design decision in turn: what was chosen, the alternatives, and the evidence. The experiments behind the numbers are presented in full in \cref{sec:evidence}.
+The method reached its final form in steps. This section explains each step and the evidence that motivated it.
 
-\subsection{Neg-t-SNE rather than UMAP or t-SNE}
+\subsection{Why Neg-t-SNE}
 \label{sec:dec-neg}
 
-The method needs an embedding whose optimum responds to the noise distribution.
-\begin{itemize}
-  \item \textbf{Negative sampling} has this property, because the noise distribution is absent from its classifier (\cref{eq:qstar}) \cder.
-  \item \textbf{NCE} does not: its optimum is $p$ for any noise \cpub.
-  \item \textbf{t-SNE} has no noise distribution at all.
-\end{itemize}
-
-Among negative-sampling methods we rejected UMAP, because the repulsion of its effective $1/d^2$ model diverges at short range \cpub. Short range is exactly where background negatives act: on pairs that start close together because they share a background \cinterp.
-
-The choice has a cost. Without the background term, Neg-t-SNE scored below t-SNE on MNIST-on-grass: digit accuracy 0.858, against 0.884 for t-SNE and 0.891 for PCA$\to$t-SNE \cdesc. Comparisons with t-SNE-based controls therefore also change the embedding algorithm (\cref{sec:gaps}).
+The first idea was to put the background into the noise distribution, so the embedding needed an objective whose optimum responds to the noise. Negative sampling has this property, because the noise is absent from its classifier (\cref{eq:qstar}). NCE does not: its optimum is $p$ for any noise. t-SNE has no noise distribution at all. Among negative-sampling methods we chose Neg-t-SNE over UMAP, because UMAP's effective $1/d^2$ repulsion diverges at short range, which is exactly where background-informed negatives act. The choice has a cost: without any background information, Neg-t-SNE scored below t-SNE on MNIST-on-grass (digit accuracy 0.858 vs 0.884), so comparisons with t-SNE-based baselines also change the embedding algorithm.
 % source: results/mnist_grass/tables.md
 
-\subsection{Putting the background into the noise distribution}
-\label{sec:dec-noise}
+\subsection{The first form: background-contrastive negatives}
+\label{sec:dev-bn}
 
-The method's first version changed only the repulsion. It added background negatives on top of the raw kNN graph. This works only because negative sampling keeps the noise out of its classifier; under NCE, the noise distribution would cancel at the optimum \cpub.
+The first form kept the raw kNN graph and added targeted repulsion. The background-negative distribution $\xiB$ pairs target points that look similar for background reasons:
+\begin{enumerate}
+  \item for each target point $i$, find its $k_B = 15$ nearest background points $N_B(i)$;
+  \item score each pair of target points by the Jaccard overlap $s_B(i,j) = |N_B(i)\cap N_B(j)|/|N_B(i)\cup N_B(j)|$;
+  \item keep the top $L = 30$ partners of each point, and set $\xiB(i,\cdot) \propto s_B(i,\cdot)$.
+\end{enumerate}
+For each kNN edge with head $i$, the loss adds $m_B$ negatives $b \sim \xiB(i,\cdot)$:
+\begin{equation}
+  -\gamma \sum_{b=1}^{m_B} \log\Big(1 - \frac{\phi_{ib}}{\phi_{ib}+c}\Big), \qquad \gamma = 1,
+\end{equation}
+with the same $c$, kernel and clamping as the package's own negatives. By \cref{eq:qstar-bg}, this lowers the target similarity of pairs with overlapping background neighborhoods: loosely, the embedding learns ``target similarity divided by background similarity''. The term acted after a 250-epoch warm-up on the graph alone, followed by 500 epochs with the term, so that a global layout could form first. $\xiB$ pairs did share their background but not their signal: on the synthetic data both points of a pair came from the same background cluster every time, with at most $+0.064$ excess of same-signal pairs over chance.
+% source: method/xi_b.py; method/bg_term.py; results/phase2/xi_b_diagnostics.csv
 
-On the three additive synthetic benchmarks, this version beat the best uniform-extra-negatives control on every confirmation seed \cpre. The mean gain in signal accuracy was $+0.51$ (orthogonal), $+0.18$ (overlapping) and $+0.44$ (nonlinear). It also beat the spectrum reference at every level \cpre{} (\cref{tab:additive}).
-% source: results/phase4/tables.md (pre-registered comparisons vs b_m20, confirmation seeds)
-
-The uniform control is weak, however \cdesc. With six equal, well-separated background clusters, about 5 in 6 uniform negatives land in another cluster. That cluster is already far away, so they add little force within a cluster. Beating this control shows that the repulsion must be targeted, not that $\xiB$'s targeting is the only kind that works.
-
-\subsection{Background similarity from shared background neighbors}
-\label{sec:dec-jaccard}
-
-$\xiB$ pairs share their background but not their signal \cdesc.
-\begin{itemize}
-  \item \textbf{Synthetic data:} the two points of a pair belong to the same background cluster 100\% of the time. The excess of same-signal pairs over chance is at most $+0.064$.
-  % source: results/phase2/xi_b_diagnostics.csv; results/phase4/summary_medium_confirmation.json
-  \item \textbf{MNIST-on-grass:} the same-digit excess is $+0.055$ to $+0.074$. The grass patches of a pair are 3.8--4.0 apart, against 7.9--8.1 for random pairs.
-  % source: results/mnist_grass/prechecks.md
-\end{itemize}
-
-\subsection{Moving the background into the graph}
-\label{sec:dec-graph}
-
-Background negatives change only the repulsion; the attraction still follows the raw kNN graph. Two measurements pointed to that graph as the limit \cdesc:
-\begin{itemize}
-  \item \textbf{Additive benchmarks:} none of about 925{,}000 kNN edges joins two background clusters, so attraction can never bring the clusters together.
-  % source: results/phase4/data_geometry.md (0 of 313574 + 312002 + 300033)
-  \item \textbf{MNIST-on-grass:} 44\% of a target's raw-graph neighbors are also among its 15 nearest images by grass patch.
-  % source: results/bsgraph/phase1.md (raw grass recall 0.439)
-\end{itemize}
-
-The ``graph ceiling'' is not strict, however. On MNIST-on-grass, raw-graph background negatives reached a digit accuracy of 0.931. That is above the raw graph's own digit accuracy on the same seeds, 0.901 \cdesc. The main evidence for moving the background into the graph is therefore the residual-graph result itself: \BN{} beats raw-graph background negatives on every MNIST-on-grass confirmation seed \cpre.
-% source: results/mnist_grass/tables.md; results/bsgraph/phase1.md
-
-\subsection{A local residual graph rather than a global cPCA graph}
-\label{sec:dec-local}
-
-\paragraph{The population identity behind cPCA.}
-\label{sec:identity}
-This is a standard argument \cder. Suppose the target is $x_T = s + g + \varepsilon$ and the background is $x_B = g' + \varepsilon'$, where:
-\begin{itemize}
-  \item $s$, $g$ and $\varepsilon$ are independent;
-  \item $g'$ has the same distribution as $g$;
-  \item both noises have covariance $\sigma^2 I$.
-\end{itemize}
-Then $C_T - C_B = C_S$.
-
-\emph{Proof.} By independence the cross-covariances vanish, so $C_T = C_S + C_G + \sigma^2 I$ and $C_B = C_G + \sigma^2 I$. $\square$
-
-The identity holds for \emph{any} map producing $g$, linear or not: only $g$'s covariance enters, and it cancels. At $\alpha = 1$, cPCA's top directions are therefore the signal's own directions, up to finite-sample error. For $\alpha > 1$, $C_T - \alpha C_B = C_S - (\alpha-1)(C_G + \sigma^2 I)$, so the signal survives in directions where the background has little variance \cder.
-
-\paragraph{The comparison.} So on additive data the obvious alternative is a graph built on the top 10 global cPCA components. On MNIST-on-grass, that graph was the cleaner of the two \cdesc:
-\begin{center}
-\small
-\begin{tabular}{llcc}
-  \toprule
-  seeds & graph & graph digit accuracy & graph grass recall \\
-  \midrule
-  selection (0--2) & global cPCA-10 & 0.970 & 0.006 \\
-  selection (0--2) & residual ($\kloc=30$, $r=2$) & 0.962 & 0.056 \\
-  confirmation (3--5) & global cPCA-10 & 0.957 & 0.006 \\
-  confirmation (3--5) & residual ($\kloc=30$, $r=2$) & 0.962 & 0.057 \\
-  \bottomrule
-\end{tabular}
-\end{center}
-% source: results/bsgraph/phase1.md
-On the confirmation seeds the accuracy order reverses, but cPCA-10 keeps a much lower grass recall. On additive data, then, the local graph has no clear advantage. Its case rests on backgrounds that are not additive, where no single global projection removes them; that case is untested (\cref{sec:gaps}) \cinterp.
-
-\subsection{Defaults $\kloc = 30$ and $r = 2$}
-\label{sec:dec-defaults}
-
-Before any residual graph was computed, we committed a graph-quality gate. On each selection seed, the selected variant had to beat the better of the raw-pixel and PCA-50 graphs by at least 0.02 in graph digit accuracy. It did, by $+0.025$ to $+0.029$ \cpre.
-
-The choice among variants barely mattered \cdesc. The grid covered $\kloc \in \{15,30,100\}$ and $r \in \{0,1,2,5,10\}$. All 15 variants reach a mean graph digit accuracy of 0.954--0.964 (0.951--0.965 on individual seeds). Every one is above both reference graphs: raw 0.904 and PCA-50 0.935. Even $r = 0$, which only subtracts the local background mean, clears both (full grid in \cref{tab:grid}). The labels used in selection therefore decided little, which supports a fixed, label-free default \cinterp. So far this holds on one dataset only.
-% source: results/bsgraph/phase1.md
-
-\subsection{The two-stage schedule without background negatives}
-\label{sec:dec-schedule}
-
-Without background negatives, Stage~2 differs from Stage~1 only in the learning-rate reset. We therefore compared two-stage \methodname{} with one standard 750-epoch Neg-t-SNE run (package defaults; same graph, initialization and seed) on MNIST-on-grass with two and with ten digits, seeds 0--5. Before any single run, we committed a tolerance for each dataset and measure: the larger of 0.005 and the spread over three training seeds of the two-stage run.
-
-The single run is within tolerance on digit kNN accuracy and recall vs grass on every seed of both datasets \cdesc. Over seeds 3--5, the mean change in digit accuracy is $-0.0001$ with two digits and $-0.0016$ with ten, against tolerances of 0.005 and 0.0092. On a few seeds the digit groups settle into a different arrangement, with the same quality. Without background negatives, the reset therefore does not change performance meaningfully and is unnecessary. The results in this report use the two-stage schedule. Whether the warm-up matters when background negatives act in Stage~2 has not been tested.
-% source: results/single_stage/criterion.md, results/single_stage/results.json, results/single_stage/tables.md
-
-\subsection{Current status of background negatives}
-
-With the residual graph, background negatives were redundant on MNIST-on-grass \cpre. The smallest value on the grid, $m_B = 1$, was selected, and accuracy fell slowly as $m_B$ grew: from 0.973 to 0.968 at $m_B = 40$ \cdesc{} (\cref{tab:mb}). With ten digits, \BN{} was ahead of \methodname{} by only +0.004 to +0.031 per seed (mean +0.016); we do not treat that as a real gain (\cref{sec:mnist09}). They have not been tested with the residual graph on any other data.
-
-A plausible reason for the redundancy \cinterp: the residual graph and $\xiB$ use the same information, namely each target's nearest background points. $\xiB$ uses it for repulsion, the residual graph to define neighborhoods. On this dataset, putting that information into the graph is what helps.
-% source: results/bsgraph/tables_phase2.md (appendix)
-
-% =====================================================================
-\section{Experimental results}
-\label{sec:evidence}
-
-\subsection{Synthetic additive benchmarks}
-
-All synthetic results used the \emph{raw} kNN graph with background negatives, the method's earlier form. The residual graph has not been tested on them.
-
-\paragraph{Do background negatives help beyond more repulsion?} Yes. \Cref{tab:additive} shows large gains over every control at every level, consistent across seeds \cpre.
-% source: results/phase4/headline.md; results/phase4/tables.md
-
-\paragraph{Does global cPCA do better?} Yes, as the population identity predicts (\cref{sec:identity}). cPCA$\to$Neg-t-SNE reaches 0.980--0.989 (\cref{tab:additive}), beating raw-graph background negatives by $+0.10$, $+0.40$ and $+0.11$ \cdesc. The 2-D cPCA projection itself (cPCA-2D), without a neighbor embedding, reaches only 0.81--0.87: above raw-graph background negatives on the overlapping benchmark, level on the nonlinear one and below on the orthogonal one \cdesc. cPCA$\to$Neg-t-SNE also organizes the layout by signal across clusters. Of a point's 15 embedding neighbors, a fraction of 0.805--0.820 share its signal group but come from a different background cluster. For background negatives the fraction is 0.000--0.001 \cdesc.
-% source: results/phase5prep/cpca_summary.md
+On the three additive synthetic benchmarks, this form beat every control on every seed (\cref{tab:additive}): plain Neg-t-SNE, the same number of uniform extra negatives, and a t-SNE-end spectrum reference. The uniform control is weak, however: with six well-separated background clusters, most uniform negatives land in another, already distant cluster. Global cPCA followed by Neg-t-SNE did better still (0.980--0.989), as the population identity of \cref{sec:identity} predicts for additive data. The 2-D cPCA projection on its own (cPCA-2D) was weaker.
+% source: results/phase4/headline.md, results/phase4/tables.md; results/phase5prep/cpca_summary.md
 
 \begin{table}[htbp]
 \centering
 \small
-\caption{Additive synthetic benchmarks: signal kNN accuracy on the confirmation seeds, mean [min, max]. Background negatives use the raw kNN graph at the $m_B$ chosen on the selection seeds (10, 20 and 10). Every difference between background negatives and a control is consistent across 3 paired seeds \cpre. The last two columns are descriptive here: cPCA-2D is the 2-D cPCA projection used directly as the embedding, and cPCA$\to$Neg-t-SNE embeds the top cPCA directions; both use the label-free $\alpha$.}
+\caption{Additive synthetic benchmarks, the first form (raw kNN graph + background negatives at the $m_B$ chosen on seeds 0--2: 10, 20, 10): signal kNN accuracy on seeds 3--5, mean [min, max]. cPCA-2D is the 2-D cPCA projection used directly as the embedding; cPCA$\to$Neg-t-SNE embeds the top cPCA directions; both use the label-free $\alpha$.}
 \label{tab:additive}
 \input{generated/tab_additive.tex}
 \end{table}
 
-\subsection{Real data: MNIST-on-grass}
+\subsection{Moving the background into the graph}
+\label{sec:dec-graph}
+
+Background negatives change only the repulsion; the attraction still follows the raw kNN graph, and that graph is dominated by the background. On the additive benchmarks, none of about 925{,}000 kNN edges joins two background clusters, so attraction can never bring points of the same signal group together across clusters. On MNIST-on-grass, 44\% of a target's raw-graph neighbors are also among its 15 nearest images by grass patch. The residual graph of \cref{sec:residual} uses the same background neighbors to remove the background from the neighborhoods themselves. With background negatives kept, the residual graph beat the raw graph on every MNIST-on-grass seed (0.973 vs 0.931, \cref{sec:mnist}).
+% source: results/phase4/data_geometry.md (0 of 313574 + 312002 + 300033); results/bsgraph/phase1.md (raw grass recall 0.439)
+
+\subsection{A local residual rather than a global cPCA projection}
+\label{sec:identity}
+
+\paragraph{The population identity behind cPCA.} Suppose the target is $x_T = s + g + \varepsilon$ and the background is $x_B = g' + \varepsilon'$, where $s$, $g$ and $\varepsilon$ are independent, $g'$ has the same distribution as $g$, and both noises have covariance $\sigma^2 I$. Then $C_T - C_B = C_S$.
+
+\emph{Proof.} By independence the cross-covariances vanish, so $C_T = C_S + C_G + \sigma^2 I$ and $C_B = C_G + \sigma^2 I$. $\square$
+
+The identity holds for \emph{any} map producing $g$, linear or not: only $g$'s covariance enters, and it cancels. At $\alpha = 1$, cPCA's top directions are therefore the signal's own directions, up to finite-sample error. For $\alpha > 1$, $C_T - \alpha C_B = C_S - (\alpha-1)(C_G + \sigma^2 I)$, so the signal survives in directions where the background has little variance.
+
+\paragraph{Consequence.} On additive data, a graph built on the top 10 global cPCA components is the obvious alternative to the residual graph, and on MNIST-on-grass it was as good: graph digit accuracy 0.957 vs 0.962 on seeds 3--5, with lower grass recall (0.006 vs 0.057). The case for a local residual rests on backgrounds that are not simply added to the signal, where no single global projection removes them. The single-cell data (\cref{sec:scrna}) are the first such real background we tested.
+% source: results/bsgraph/phase1.md
+
+\subsection{Defaults}
+\label{sec:dev-defaults}
+
+The residual graph's settings were selected on MNIST-on-grass seeds 0--2 from $\kloc \in \{15,30,100\}$ and $r \in \{0,1,2,5,10\}$. All 15 variants reached a graph digit accuracy of 0.954--0.964, above both the raw-pixel graph (0.904) and the PCA-50 graph (0.935); even $r = 0$, which only subtracts the local background mean, cleared both. The selected $\kloc = 30$, $r = 2$ is therefore a fixed, label-free default rather than a tuned value. On the single-cell data the same default was within 0.003 of the best setting on both accuracy and ARI.
+% source: results/bsgraph/phase1.md; results/scrna/tables.md (sensitivity)
+
+\subsection{Retiring the warm-up and the background term}
+\label{sec:dec-schedule}
+
+\paragraph{The warm-up.} Without background negatives, the warm-up and the main stage differ only in a learning-rate reset. One standard 750-epoch run matched the two-stage schedule within a tolerance fixed in advance on every seed of MNIST-on-grass with two and with ten digits: the mean change in digit accuracy was $-0.0001$ and $-0.0016$.
+% source: results/single_stage/criterion.md, results.json
+
+\paragraph{The background term.} With the residual graph, background negatives became redundant. On MNIST-on-grass the smallest value on the grid, $m_B = 1$, was selected, accuracy fell slowly as $m_B$ grew (0.973 to 0.968 at $m_B = 40$), and the result differed from the graph alone by at most 0.002 per seed. With ten digits the gain was small (+0.004 to +0.031 per seed, mean +0.016) and roughly doubled the run time. A plausible reason is that both use the same information, each target's nearest background points: $\xiB$ for repulsion, the residual graph for the neighborhoods, and putting it into the graph is what helps.
+% source: results/bsgraph/tables_phase2.md; results/mnist_grass_0to9/comparisons.json
+
+The final method is therefore the residual graph with one Neg-t-SNE run (\cref{alg:method}). The MNIST-on-grass experiments of \cref{sec:mnist,sec:mnist09} were run with the two-stage schedule, which the single run matches; \cref{sec:opacity,sec:scrna} use the single run. The earlier form appears in them as \BN{} (with the residual graph) and raw graph+BN.
+
+% =====================================================================
+\section{Experiments}
+\label{sec:evidence}
+
+\paragraph{Baselines.} t-SNE (openTSNE \cite{policar2024opentsne}, library defaults), PCA-50$\to$t-SNE, cPCA$\to$t-SNE (cPCA at the package's label-free $\alpha$, 10 components, then t-SNE), cPCA-2D (the 2-D cPCA projection itself), plain Neg-t-SNE on the raw kNN graph, and, where they were run, the method's earlier forms. The single-cell experiment adds PCA-50$\to$UMAP and PCA-2D.
+
+\subsection{MNIST-on-grass}
 \label{sec:mnist}
 
-\paragraph{Pre-checks} \cdesc. The digit signal is present in the raw kNN graph: digit kNN accuracy is 0.90 on the raw images and 0.93 after PCA-50, against 1.00 on the clean digits. But the raw graph's neighborhoods also follow the grass, with grass recall 0.44.
-% source: results/mnist_grass/prechecks.md; results/bsgraph/phase1.md
-
-\paragraph{Raw graph.} Raw-graph background negatives ($m_B = 5$) beat t-SNE \cite{policar2024opentsne}, PCA-50$\to$t-SNE and plain Neg-t-SNE on every seed \cpre. In turn, cPCA$\to$t-SNE (label-free $\alpha$, 10 components) beats them on every seed \cpre{} (\cref{tab:mnist,tab:mnist-cmp}).
-
-\paragraph{Residual graph.} Switching to the residual graph changes the picture.
+The digit signal is present in the raw images (digit kNN accuracy 0.90, against 1.00 on the clean digits), but raw neighborhoods also follow the grass (grass recall 0.44). \Cref{tab:mnist} and \cref{fig:mnist} show every method.
 \begin{itemize}
-  \item \BN{} beats raw-graph background negatives, t-SNE and PCA$\to$t-SNE on every seed \cpre.
-  \item It ties cPCA$\to$t-SNE, and it ties \methodname{} without background negatives; neither comparison is consistent \cpre.
-  \item Recall vs grass falls from 0.022 to 0.003, the same as cPCA$\to$t-SNE \cdesc.
-  \item cPCA-2D, the 2-D cPCA projection used directly as the embedding (scored afterwards), reaches 0.949, close to cPCA$\to$t-SNE (0.955), with the same grass recall (0.003) \cdesc. With two digits, one linear direction already separates them (\cref{fig:mnist}, bottom row).
-  \item In the embedding (\cref{fig:mnist}; the controls in \cref{fig:mnist-controls}), the two digits form separate islands with no gradient in grass brightness. On the raw graph, by contrast, the digits split within one blob that still runs from dark to bright grass.
+  \item \textbf{The residual graph separates the digits and removes the grass.} \methodname{} and \BN{} reach 0.972--0.973 with grass recall 0.003--0.004; their digits form two islands with no gradient in grass brightness (\cref{fig:mnist}, bottom row).
+  \item \textbf{It beats the earlier form and the t-SNE baselines on every seed}: \BN{} is ahead of raw graph+BN by $+0.041$, of t-SNE by $+0.088$ and of PCA-50$\to$t-SNE by $+0.082$ on average. The raw graph+BN map still splits the digits inside one blob that runs from dark to bright grass.
+  \item \textbf{It ties global cPCA.} Against cPCA$\to$t-SNE the per-seed differences change sign (mean $+0.018$), and \BN{} and \methodname{} also tie (mean $+0.001$). cPCA$\to$t-SNE in turn beats the raw-graph form on every seed. With two digits, the 2-D cPCA projection alone already separates them (0.949).
 \end{itemize}
+% source: results/bsgraph/tables_phase2.md, comparisons.json; results/mnist_grass/tables.md, prechecks.md; results/cpca2d_posthoc/tables.md
 
 \begin{table}[htbp]
 \centering
 \small
-\caption{MNIST-on-grass, confirmation seeds 3--5: digit kNN accuracy (mean [min, max] and per seed) and recall vs grass (lower is better). cPCA-2D, the 2-D cPCA projection at cPCA$\to$t-SNE's label-free $\alpha$ used directly as the embedding, was scored afterwards from the saved projections \cdesc. No run was flagged.}
+\caption{MNIST-on-grass, seeds 3--5: digit kNN accuracy (mean [min, max] and per seed) and recall vs grass (lower is better). \methodname{} rows use the two-stage schedule. cPCA-2D was scored afterwards from the projections the cPCA$\to$t-SNE runs saved.}
 \label{tab:mnist}
 % source: results/bsgraph/tables_phase2.md; cPCA-2D row: scripts/supervisor_cpca2d.py from results/cpca2d_posthoc/runs.csv
 \resizebox{\textwidth}{!}{\begin{tabular}{lccccc}
   \toprule
   run & digit acc. & seed 3 & seed 4 & seed 5 & recall vs grass \\
   \midrule
+  \methodname{} & 0.972 [0.970, 0.974] & 0.971 & 0.974 & 0.970 & 0.004 \\
   \BN{} ($m_B = 1$) & 0.973 [0.972, 0.974] & 0.973 & 0.974 & 0.972 & 0.003 \\
-  \methodname{} (no background negatives) & 0.972 [0.970, 0.974] & 0.971 & 0.974 & 0.970 & 0.004 \\
-  raw graph + background negatives ($m_B = 5$) & 0.931 [0.926, 0.938] & 0.926 & 0.938 & 0.930 & 0.022 \\
+  raw graph + BN ($m_B = 5$) & 0.931 [0.926, 0.938] & 0.926 & 0.938 & 0.930 & 0.022 \\
   plain Neg-t-SNE (raw graph) & 0.858 [0.838, 0.871] & 0.838 & 0.871 & 0.866 & 0.079 \\
   t-SNE & 0.884 [0.872, 0.891] & 0.872 & 0.891 & 0.890 & 0.135 \\
   PCA-50$\to$t-SNE & 0.891 [0.883, 0.898] & 0.883 & 0.898 & 0.893 & 0.131 \\
@@ -484,60 +325,29 @@ All synthetic results used the \emph{raw} kNN graph with background negatives, t
 \end{tabular}}
 \end{table}
 
-\begin{table}[htbp]
-\centering
-\small
-\caption{MNIST-on-grass, pre-registered comparisons on digit kNN accuracy, confirmation seeds. Differences are the first run minus the second.}
-\label{tab:mnist-cmp}
-% source: results/bsgraph/tables_phase2.md; results/mnist_grass/tables.md
-\resizebox{\textwidth}{!}{\begin{tabular}{lccl}
-  \toprule
-  comparison & per-seed difference & mean & verdict \\
-  \midrule
-  \BN{} vs raw graph + BN & $+0.046, +0.036, +0.041$ & $+0.041$ & \BN{} better, consistent \\
-  \BN{} vs cPCA$\to$t-SNE & $+0.032, -0.006, +0.028$ & $+0.018$ & not consistent \\
-  \BN{} vs t-SNE & $+0.101, +0.083, +0.081$ & $+0.088$ & \BN{} better, consistent \\
-  \BN{} vs PCA$\to$t-SNE & $+0.090, +0.076, +0.079$ & $+0.082$ & \BN{} better, consistent \\
-  \BN{} vs \methodname{} & $+0.001, +0.000, +0.002$ & $+0.001$ & not consistent \\
-  \midrule
-  raw graph + BN vs t-SNE & $+0.054, +0.046, +0.040$ & $+0.047$ & raw graph + BN better, consistent \\
-  raw graph + BN vs PCA$\to$t-SNE & $+0.043, +0.040, +0.038$ & $+0.040$ & raw graph + BN better, consistent \\
-  raw graph + BN vs cPCA$\to$t-SNE & $-0.015, -0.042, -0.013$ & $-0.023$ & cPCA$\to$t-SNE better, consistent \\
-  raw graph + BN vs plain Neg-t-SNE & $+0.088, +0.066, +0.065$ & $+0.073$ & raw graph + BN better, consistent \\
-  \bottomrule
-\end{tabular}}
-\end{table}
-
 \begin{figure}[htbp]
 \centering
-\includegraphics[height=0.85\textheight]{figures/mnist_residual_seed3.png}
-\caption{MNIST-on-grass, confirmation seed 3, colored by digit (left; blue 0, red 1) and by the mean brightness of each image's grass patch (right). Rows, top to bottom: \BN{} (\texttt{(r\_c)}); \methodname{} without background negatives (\texttt{(r\_a)}); raw graph + background negatives (\texttt{(c)}); cPCA$\to$t-SNE (\texttt{T3}); cPCA-2D, scored afterwards and drawn to scale (almost all of its spread is along the first cPCA direction).}
+\includegraphics[width=\textwidth]{figures/mnist01_seed3.png}
+\caption{MNIST-on-grass, seed 3. Top two rows: every method colored by digit, with its digit kNN accuracy and grass recall on this seed. Bottom row: four of the maps colored by the mean brightness of each image's grass patch; \methodname{} and cPCA$\to$t-SNE show no brightness gradient, while the raw-graph form and t-SNE are organized partly by grass. BN = background negatives (the earlier form). *Drawn on the central 99\% of points.}
 \label{fig:mnist}
 \end{figure}
 
-\subsection{Real data: MNIST-on-grass with ten digits}
+\subsection{MNIST-on-grass with ten digits}
 \label{sec:mnist09}
 
-\paragraph{Setup.} The same recipe with all ten digits: 500 images of each digit per seed, so 5000 target and 5000 background images, with the grass pools and every setting as before. Only $m_B$ was re-selected on seeds 0--2: $m_B = 5$ for \BN{} and $m_B = 20$ for the raw graph. The experiment was pre-registered, and chance accuracy is 0.10. As a secondary metric we add the adjusted Rand index (ARI) between the digit labels and $k$-means clusters of the embedding ($k = 10$, 10 restarts, seeded) \cdesc.
-
-\paragraph{Results} (\cref{tab:mnist09,fig:mnist09}).
+The same recipe with all ten digits, 500 images of each per seed; chance accuracy is 0.10. Only $m_B$ was re-selected ($m_B = 5$ for \BN{}, 20 for the raw graph). ARI uses $k = 10$.
 \begin{itemize}
-  \item \BN{} beats t-SNE, PCA-50$\to$t-SNE and raw-graph background negatives on every seed \cpre. The residual graph matters even more than with two digits: 0.530 against 0.226 on the raw graph, and both raw-graph runs fall below t-SNE \cdesc.
-  \item \BN{} is ahead of \methodname{} on each seed, but only by +0.004 to +0.031 (mean +0.016). This passes the paired-seed rule, but with three seeds and differences this small we do not treat it as a real gain: background negatives add little \cinterp.
-  \item Against cPCA$\to$t-SNE at its label-free $\alpha$ (10 components), \BN{} and \methodname{} both win on every seed (0.530 and 0.514 vs 0.433) \cpre. With $\alpha$ and the number of components tuned on labels, cPCA$\to$t-SNE does better than the method on these data (0.689) \cdesc. Tuning $\alpha$ that way needs labels, which real data does not provide, so it is an optimistic bound rather than a realistic baseline; \methodname{} uses no labels \cinterp.
-  \item cPCA-2D, the 2-D cPCA projection used directly as the embedding (scored afterwards), reaches only 0.269: a little above t-SNE (0.253) and far below cPCA$\to$t-SNE (0.433) and \methodname{} (0.514) \cdesc. In two linear dimensions the ten digits overlap (\cref{fig:mnist09}); with two digits it was close to cPCA$\to$t-SNE (0.949 vs 0.955).
-  \item The residual-graph and cPCA maps all remove the grass: recall vs grass is 0.003--0.004, against 0.14 for t-SNE \cdesc.
-  \item ARI ranks the runs as digit accuracy does: 0.244 for \BN{}, 0.225 for \methodname{}, 0.117 for cPCA$\to$t-SNE, 0.074 for cPCA-2D, and at most 0.031 for every other run \cdesc. It is low everywhere because no map forms ten clean clusters: in \cref{fig:mnist09} the digits occupy overlapping regions rather than separate islands. With two digits (computed afterwards from the saved embeddings), \BN{} and \methodname{} reach 0.87, cPCA$\to$t-SNE 0.80 and cPCA-2D 0.79 \cdesc.
-  \item The absolute level is modest: 0.53 is far above chance, but the same classifier reaches 0.91 on the clean digits, so much of the digit structure is still lost \cdesc.
+  \item \textbf{The residual graph matters even more than with two digits.} \BN{} reaches 0.530 against 0.226 for raw graph+BN, and beats t-SNE and PCA-50$\to$t-SNE on every seed; both raw-graph runs fall below t-SNE. \methodname{} reaches 0.514; \BN{}'s small lead over it (mean $+0.016$) is the gain discussed in \cref{sec:dec-schedule}.
+  \item \textbf{It beats cPCA at its label-free $\alpha$} on every seed (0.530 and 0.514 vs 0.433). With $\alpha$ and the number of components tuned on labels, cPCA$\to$t-SNE does better (0.689); tuning that way needs labels, which \methodname{} does not use. The 2-D cPCA projection alone reaches only 0.269: ten digits do not fit in two linear dimensions.
+  \item \textbf{The residual-graph and cPCA maps remove the grass} (recall 0.003--0.004, against 0.14 for t-SNE), and ARI ranks the methods as accuracy does.
+  \item \textbf{The absolute level is modest:} the same classifier reaches 0.91 on the clean digits, so much of the digit structure is still lost.
 \end{itemize}
-% source: results/mnist_grass_0to9/tables.md, results/mnist_grass_0to9/comparisons.json, REPORT_mnist_grass_0to9.md; tuned cPCA: results/mnist_grass_0to9_t3grid/tables.md; cPCA-2D: results/cpca2d_posthoc/tables.md
-
-\paragraph{Checks.} The \BN{} seed-3 and t-SNE seed-0 reruns were bit-identical, every dataset matched its checksum, and no run was flagged \cdesc.
+% source: results/mnist_grass_0to9/tables.md, comparisons.json; tuned cPCA: results/mnist_grass_0to9_t3grid/tables.md; cPCA-2D: results/cpca2d_posthoc/tables.md
 
 \begin{table}[htbp]
 \centering
 \small
-\caption{MNIST-on-grass with ten digits, confirmation seeds 3--5: mean [min, max]. ARI is $k$-means ($k = 10$) against the digit labels. The 0/1 ARI is the same method on the two-digit data (\cref{tab:mnist}), each at the $m_B$ selected there, computed afterwards from the saved embeddings. Times are wall-clock per run on one CPU thread, including graph construction. cPCA-2D was scored afterwards from the 2-D projections the cPCA$\to$t-SNE runs saved \cdesc; it shares their cPCA fit, so it has no time of its own. Chance accuracy is 0.10.}
+\caption{MNIST-on-grass with ten digits, seeds 3--5: mean [min, max]. ARI is $k$-means ($k = 10$) against the digits; the 0/1 ARI is the same measure on the two-digit data ($k = 2$). Times are wall-clock per run on one CPU thread, including graph construction; cPCA-2D shares cPCA$\to$t-SNE's fit. Chance accuracy is 0.10.}
 \label{tab:mnist09}
 \input{generated/tab_mnist09.tex}
 \end{table}
@@ -545,25 +355,25 @@ All synthetic results used the \emph{raw} kNN graph with background negatives, t
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/mnist09_seed3.png}
-\caption{MNIST-on-grass with ten digits, confirmation seed 3, colored by digit. Each panel gives its digit kNN accuracy and ARI on this seed. Plain Neg-t-SNE and PCA-50$\to$t-SNE are in \cref{tab:mnist09} only.}
+\caption{MNIST-on-grass with ten digits, seed 3, colored by digit, with each map's digit kNN accuracy and ARI on this seed. Plain Neg-t-SNE and PCA-50$\to$t-SNE are in \cref{tab:mnist09} only.}
 \label{fig:mnist09}
 \end{figure}
 
 \clearpage
-\subsection{Real data: fainter digits}
+\subsection{Fainter digits}
 \label{sec:opacity}
 
-\paragraph{Setup.} At 25\% intensity, both \methodname{} and t-SNE separate 0 from 1 (\cref{tab:mnist}). To find where t-SNE stops separating them, we made the digits fainter: the target is $w \cdot \text{digit} + \text{grass}$ for opacities $w$ from 0.25 down to 0.01, with the same digits, grass patches and background at every $w$. Every run covers all six seeds (0--5). \methodname{} is run as one 750-epoch Neg-t-SNE fit instead of the two-stage schedule; on these data the two match closely.\footnote{\texttt{REPORT\_single\_stage.md} in the repository: mean difference in digit kNN accuracy $-0.0001$ on the two-digit data.} ARI is computed between the digit labels and $k$-means clusters of the embedding ($k = 2$).
+\paragraph{Setup.} At 25\% intensity, both \methodname{} and t-SNE separate 0 from 1 (\cref{tab:mnist}). To find where t-SNE stops separating them, we made the digits fainter: the target is $w \cdot \text{digit} + \text{grass}$ for opacities $w$ from 0.25 down to 0.01, with the same digits, grass patches and background at every $w$. Every run covers all six seeds (0--5). ARI uses $k = 2$.
 % source: results/mnist_grass_opacity/tables.md, results/mnist_grass_opacity/runs_{selection,confirmation}.csv;
 % table and figure: scripts/supervisor_opacity.py; visual judgment: results/mnist_grass_opacity/visual_judgment.md
 
 \paragraph{Results} (\cref{tab:opacity,fig:opacity}).
 \begin{itemize}
-  \item \textbf{At $w = 0.10$, \methodname{} separates the digits and t-SNE does not.} Digit kNN accuracy is 0.835 against 0.598, with \methodname{} ahead on every seed by 0.22--0.26. Its ARI is 0.442 (0.40--0.47 per seed), against 0.001 for t-SNE \cdesc. In \cref{fig:opacity}, \methodname{}'s two digits fill opposite halves of the map, while t-SNE's are mixed throughout.
-  \item \textbf{By eye, \methodname{} separates the digits down to $w = 0.08$, and t-SNE only down to $w = 0.20$} (the author's judgment on seed 3, \cref{fig:opacity}). So from $w = 0.15$ to 0.08, \methodname{} succeeds where t-SNE fails. At $w = 0.06$ neither separates them, and at $w \le 0.05$ every method is close to chance (0.5) \cdesc.
-  \item \textbf{t-SNE's ARI is near 0 at every opacity,} even at $w = 0.25$, where its digits are visibly separated: a two-cluster $k$-means split of its layout does not follow the digits \cdesc.
-  \item \textbf{cPCA$\to$t-SNE} (label-free $\alpha$) matches \methodname{} at $w \ge 0.15$ and falls behind as the digits fade. At $w = 0.10$ its accuracy is 0.748 and its ARI 0.269, below \methodname{}'s ARI on every seed; cPCA-2D is close to it at every $w$ (0.751 at $w = 0.10$) \cdesc.
-  \item \textbf{The grass is removed at every opacity:} recall vs grass is at most 0.012 for \methodname{}, against 0.13--0.19 for t-SNE \cdesc.
+  \item \textbf{At $w = 0.10$, \methodname{} separates the digits and t-SNE does not.} Digit kNN accuracy is 0.835 against 0.598, with \methodname{} ahead on every seed by 0.22--0.26. Its ARI is 0.442 (0.40--0.47 per seed), against 0.001 for t-SNE. In \cref{fig:opacity}, \methodname{}'s two digits fill opposite halves of the map, while t-SNE's are mixed throughout.
+  \item \textbf{By eye, \methodname{} separates the digits down to $w = 0.08$, and t-SNE only down to $w = 0.20$} (the author's judgment on seed 3, \cref{fig:opacity}). So from $w = 0.15$ to 0.08, \methodname{} succeeds where t-SNE fails. At $w = 0.06$ neither separates them, and at $w \le 0.05$ every method is close to chance (0.5).
+  \item \textbf{t-SNE's ARI is near 0 at every opacity,} even at $w = 0.25$, where its digits are visibly separated: a two-cluster $k$-means split of its layout does not follow the digits.
+  \item \textbf{cPCA$\to$t-SNE} (label-free $\alpha$) matches \methodname{} at $w \ge 0.15$ and falls behind as the digits fade. At $w = 0.10$ its accuracy is 0.748 and its ARI 0.269, below \methodname{}'s ARI on every seed; cPCA-2D is close to it at every $w$ (0.751 at $w = 0.10$).
+  \item \textbf{The grass is removed at every opacity:} recall vs grass is at most 0.012 for \methodname{}, against 0.13--0.19 for t-SNE.
 \end{itemize}
 
 \begin{figure}[h]
@@ -586,17 +396,17 @@ All synthetic results used the \emph{raw} kNN graph with background negatives, t
 % source: results/scrna/tables.md (verdicts, means over seeds 0-9, alpha grid), prechecks.md; REPORT_scrna.md
 % figure: scripts/supervisor_scrna.py
 \clearpage
-\subsection{Real data: single-cell RNA-seq}
+\subsection{Single-cell RNA-seq}
 \label{sec:scrna}
 
-\paragraph{Setup.} The cPCA paper's single-cell example \cite{abid2018cpca}, with data from Zheng et al.\ (2017). The target is 7898 bone marrow cells of leukemia (AML) patient 027, 3933 taken before a stem-cell transplant and 3965 after; the background is 1985 cells of a healthy donor. The \emph{signal groups} are the two target samples, pre vs post. The nuisance, shared with the background, is cell type, and was not built to be additive. Preprocessing: log-normalized counts, the 500 most variable genes, each standardized. \methodname{} runs as in \cref{sec:opacity}, without background negatives, on ten seeds, which vary only the algorithms' randomness.
+\paragraph{Setup.} The cPCA paper's single-cell example \cite{abid2018cpca}, with data from Zheng et al.\ \cite{zheng2017massively}. The target is 7898 bone marrow cells of leukemia (AML) patient 027, 3933 taken before a stem-cell transplant and 3965 after; the background is 1985 cells of a healthy donor. The \emph{signal groups} are the two target samples, pre vs post. The nuisance, shared with the background, is cell type, and was not built to be additive. Preprocessing: log-normalized counts, the 500 most variable genes, each standardized. The data are fixed, so the ten seeds vary only the algorithms' randomness.
 
 \paragraph{Results} (\cref{fig:scrna} shows seed 0; the claims below use all ten seeds).
 \begin{itemize}
-  \item \textbf{Accuracy: \methodname{} is the most accurate map, but only by small margins.} It beats every baseline on every seed except t-SNE, where the comparison is not consistent \cpre; apart from cPCA-2D, the gaps are at most 0.02. The 500-gene data already allow 0.951 accuracy, so every map is close to that ceiling and accuracy barely separates the methods \cdesc.
-  \item \textbf{Layout: \methodname{} alone places the two samples in two halves of the map,} which is why its ARI is far higher than any baseline's \cdesc. The other maps separate the samples locally but spread both over many cell-type clusters. Plain Neg-t-SNE, the same algorithm on the raw kNN graph, does not produce this layout, so the residual graph is what changes it \cdesc.
-  \item \textbf{cPCA:} its label-free rule picks the same $\alpha = 307$ on every seed, a poor choice here. With $\alpha$ chosen using the labels, cPCA$\to$t-SNE becomes slightly more accurate than \methodname{} (0.955 vs 0.944, mean over seeds) \cdesc.
-  \item \textbf{Caveats.} Pre and post were sequenced in separate runs at different depths, so part of any separation may be technical, as in the paper's figure; and there is one patient and one donor \cinterp.
+  \item \textbf{Accuracy: \methodname{} is the most accurate map, but only by small margins.} It beats every baseline on every seed except t-SNE, where the per-seed differences change sign; apart from cPCA-2D, the gaps are at most 0.02. The 500-gene data already allow 0.951 accuracy, so every map is close to that ceiling and accuracy barely separates the methods.
+  \item \textbf{Layout: \methodname{} alone places the two samples in two halves of the map,} which is why its ARI is far higher than any baseline's. The other maps separate the samples locally but spread both over many cell-type clusters. Plain Neg-t-SNE, the same algorithm on the raw kNN graph, does not produce this layout, so the residual graph is what changes it.
+  \item \textbf{cPCA:} its label-free rule picks the same $\alpha = 307$ on every seed, a poor choice here. With $\alpha$ chosen using the labels, cPCA$\to$t-SNE becomes slightly more accurate than \methodname{} (0.955 vs 0.944, mean over seeds).
+  \item \textbf{Caveats.} Pre and post were sequenced in separate runs at different depths, so part of any separation may be technical, as in the paper's figure; and there is one patient and one donor.
 \end{itemize}
 
 \begin{figure}[!h]
@@ -608,199 +418,22 @@ All synthetic results used the \emph{raw} kNN graph with background negatives, t
 
 \clearpage
 % =====================================================================
-\section{What has and has not been tested}
+\section{Discussion and open questions}
 \label{sec:gaps}
 
-\Cref{tab:tested} lists every experiment and its outcome for the method in the form tested.
+\methodname{} moves the background out of the loss and into the neighbor graph. Across the experiments, this is what made the method work: the residual graph raised every MNIST-on-grass result over the raw graph, made the earlier background term redundant, kept faint digits separated after t-SNE lost them, and on single-cell data was the only map to separate the two samples globally. Against cPCA the picture is mixed. On additive data, global cPCA is exact in population (\cref{sec:identity}), and with a well-chosen $\alpha$ it matches or beats \methodname{}; but its label-free rule for choosing $\alpha$ was unreliable (MNIST with ten digits, single-cell), and \methodname{} needs no such parameter.
 
-\begin{table}[htbp]
-\centering
-\small
-\caption{Every experiment and its outcome. ``Raw'' is the raw kNN graph with background negatives; ``residual'' is \methodname{} / \BN{}.}
-\label{tab:tested}
-\begin{tabular}{p{2.9cm}p{2.6cm}p{1.2cm}p{3.6cm}p{4.0cm}}
-  \toprule
-  data & background & graph & competitors & outcome \\
-  \midrule
-  3 additive synthetic & additive, discrete clusters & raw & uniform, spectrum ref., cPCA & beats controls; cPCA better \\
-  MNIST-on-grass & real, additive & raw & t-SNE, PCA/cPCA$\to$t-SNE & beats t-SNE controls; cPCA better \\
-  MNIST-on-grass & real, additive & residual & the above, and raw & beats raw and t-SNE; ties cPCA \\
-  MNIST-on-grass, ten digits & real, additive & residual & the above & beats raw, t-SNE and label-free cPCA; label-tuned cPCA better \\
-  \bottomrule
-\end{tabular}
-\end{table}
-
-The main gaps, in rough order of importance:
+Open questions, in rough order of importance:
 \begin{enumerate}
-  \item \textbf{Non-additive real data.} Every real-data result is on an additive dataset, where global cPCA is exact in population. This is also where the local residual graph's case against a global cPCA graph must be made (\cref{sec:dec-local}).
-  \item \textbf{Continuous or curved backgrounds.} Every background so far consists of discrete, well-separated clusters.
-  \item \textbf{The role of background negatives.} With the residual graph they add little on MNIST-on-grass, with two or ten digits, and are untested elsewhere, for example when the residual graph is imperfect.
-  \item \textbf{Label-free defaults beyond MNIST-on-grass.} $\kloc$ and $r$ have been checked on one dataset only.
-  \item \textbf{The algorithm confound.} Comparisons with t-SNE-based controls also change the embedding algorithm. Without the background term, Neg-t-SNE was below t-SNE on MNIST-on-grass (\cref{sec:dec-neg}).
-  \item \textbf{Nonlinear contrastive methods}, such as contrastiveVI \cite{weinberger2023contrastivevi}, have not been compared.
-  \item \textbf{Scaling.} Only $n = 5000$ has been tested. The cost is in the same class as standard neighbor embeddings (\cref{sec:cost}), but run times at larger $n$ have not been measured.
-\end{enumerate}
-
-% =====================================================================
-\section{Proposed next steps}
-\label{sec:next}
-
-\begin{enumerate}
-  \item \textbf{A real dataset with a non-additive background,} with \methodname{} (with or without background negatives) as the main method, compared against cPCA$\to$t-SNE, t-SNE and PCA$\to$t-SNE. The dataset is to be chosen together. It should be one where the nuisance interacts with the signal, so that global cPCA's identity fails.
-  \item \textbf{What background negatives are for.} Test whether they help when the residual graph is imperfect, for example with a mis-sized $\kloc$ or $r$. If they never help, drop them from the method.
+  \item \textbf{More real data with non-additive backgrounds.} The single-cell data are one patient and one donor, with the label confounded with sequencing batch. Datasets with several individuals, and with batch separated from biology, are needed to show when the local residual beats a global projection.
+  \item \textbf{Continuous or curved backgrounds.} The synthetic and grass backgrounds are clusters or additive textures; single-cell differentiation paths are the first continuous background tested.
+  \item \textbf{Defaults beyond two datasets.} $\kloc = 30$ and $r = 2$ were near the best setting on MNIST-on-grass and single-cell data.
+  \item \textbf{The algorithm confound.} Comparisons with t-SNE-based baselines also change the embedding algorithm; without background information, Neg-t-SNE was below t-SNE on MNIST-on-grass.
+  \item \textbf{Nonlinear contrastive methods,} such as contrastiveVI \cite{weinberger2023contrastivevi}, have not been compared.
+  \item \textbf{Scaling.} Only $n \le 7898$ has been tested; the cost is in the same class as standard neighbor embeddings (\cref{sec:cost}).
 \end{enumerate}
 
 \bibliographystyle{plain}
 \bibliography{refs}
-
-% =====================================================================
-\appendix
-
-\section{Map to the repository}
-\label{app:names}
-
-The repository (\cref{app:repro}) organizes the work by phases. Each phase has its own detailed report and results directory, and runs carry short internal labels. The table below maps the names used here to those phases and files, for readers who want more detail; the report does not depend on them.
-
-\begin{center}
-\small
-\setlength{\tabcolsep}{4pt}\begin{tabular}{p{4.2cm}p{3.3cm}p{3.6cm}p{3.9cm}}
-  \toprule
-  name in this report & internal label & detailed report & results directory \\
-  \midrule
-  additive benchmarks (orthogonal / overlapping / nonlinear), uniform control, spectrum reference & easy / medium / hard; runs (b), (d) & \texttt{REPORT.md} (Phase 4) & \texttt{results/phase4/} \\
-  cPCA$\to$Neg-t-SNE on the additive benchmarks & (e2) & \texttt{REPORT\_phase5prep.md} & \texttt{results/phase5prep/} \\
-  MNIST-on-grass, raw graph; t-SNE / PCA$\to$t-SNE / cPCA$\to$t-SNE & (c), (a); T1 / T2 / T3 & \texttt{REPORT\_mnist\_grass.md} & \texttt{results/mnist\_grass/} \\
-  \methodname{} / \BN{}; residual-graph grid & (r\_a) / (r\_c); Phase 1 & \texttt{REPORT\_bsgraph.md} & \texttt{results/bsgraph/} \\
-  MNIST-on-grass with ten digits & (r\_c), (r\_a), (c), (a); T1--T3 & \texttt{REPORT\_mnist\_grass\_\allowbreak 0to9.md} & \texttt{results/mnist\_grass\_\allowbreak 0to9/} \\
-  two-stage vs one run, without background negatives & r\_a-single & \texttt{REPORT\_single\_stage.md} & \texttt{results/single\_stage/} \\
-  \midrule
-  plain Neg-t-SNE & (a) & all & --- \\
-  raw graph + background negatives & (c) & all & --- \\
-  background-negative distribution & $\xi_B$ & \texttt{REPORT.md} & \texttt{results/phase2/} \\
-  \bottomrule
-\end{tabular}
-\end{center}
-
-\texttt{NOTES.md} documents the package internals: the sampling scheme, the classifier constant and the schedule facts. The original plan is in \texttt{Initial\_Project\_Plan.md}.
-
-\section{Reproducibility}
-\label{app:repro}
-
-\paragraph{Code.} The code is at \url{https://github.com/Cassiebastress/bg-contrastive-ne} (public). Every result file records its software environment and the commit it ran at.
-
-\paragraph{Pre-registration commits.} Each was made before the results it governs.
-\begin{center}
-\small
-\begin{tabular}{ll}
-  \toprule
-  experiment & commit \\
-  \midrule
-  additive benchmarks: protocol and decision rules & \texttt{dad1c09} \\
-  global metrics and thresholds, before any cPCA result & \texttt{23459ff} \\
-  MNIST-on-grass (raw graph): pre-registration; selection & \texttt{8f916ee}; \texttt{3dd613a} \\
-  residual graph: graph-quality gate; embeddings & \texttt{3f0fc27}; \texttt{42bd31c} \\
-  MNIST-on-grass, ten digits: pre-registration; selection & \texttt{a9329a6}; \texttt{9a3ec00} \\
-  two-stage vs one run: tolerances & \texttt{d6f7be0} \\
-  \bottomrule
-\end{tabular}
-\end{center}
-
-\paragraph{Environment.}
-\begin{itemize}
-  \item Python 3.12, PyTorch 2.14.1 (CPU), numpy 2.5.2, scipy 1.18.1 and scikit-learn 1.9.1.
-  \item \texttt{contrastive-ne} v0.4.0 (upstream commit \texttt{d5f0b53}), vendored with an 11-line hook.
-  \item openTSNE 1.0.4 \cite{policar2024opentsne}, for the t-SNE controls.
-\end{itemize}
-
-\paragraph{Compute.}
-\begin{itemize}
-  \item \textbf{Synthetic experiments:} an Apple M3 laptop, 4 threads.
-  \item \textbf{MNIST-on-grass:} the McGill Mathematics Slurm cluster (AMD EPYC 9474F, CPU only), 1 thread per run, 24 runs in parallel.
-  \item \textbf{Cross-platform check:} no comparison in this report mixes the two platforms. Before use, the cluster was validated: two runs were bit-identical. On a synthetic benchmark rerun, it differed from the laptop by at most 0.027 in kNN accuracy, below every verdict margin \cdesc.
-  % source: results/mnist_grass/tables.md (cluster validation table)
-  \item \textbf{Determinism:} deterministic PyTorch algorithms, fixed thread counts, seeded generators and exact kNN graphs, with a bit-identical rerun checked in every experiment.
-\end{itemize}
-
-\section{Additional tables and figures}
-\label{app:tables}
-
-\begin{table}[ht]
-\centering
-\small
-\caption{Residual-graph grid on MNIST-on-grass, selection seeds 0--2, mean [min, max]. Selected: $\kloc = 30$, $r = 2$. The rule was the highest mean; variants within 0.002 counted as tied, and ties were broken toward the smaller $r$, then the smaller $\kloc$. Edge purity is the share of graph edges joining same-digit images.}
-\label{tab:grid}
-% source: results/bsgraph/phase1.md
-\resizebox{\textwidth}{!}{\begin{tabular}{lcccc}
-  \toprule
-  graph & graph digit acc. & edge purity & grass recall & clean-digit recall \\
-  \midrule
-  $\kloc=15$, $r=0$ & 0.960 [0.959, 0.961] & 0.945 [0.943, 0.945] & 0.084 [0.083, 0.084] & 0.062 [0.060, 0.063] \\
-  $\kloc=15$, $r=1$ & 0.959 [0.958, 0.960] & 0.948 [0.947, 0.950] & 0.066 [0.065, 0.068] & 0.064 [0.061, 0.066] \\
-  $\kloc=15$, $r=2$ & 0.961 [0.959, 0.962] & 0.950 [0.949, 0.951] & 0.057 [0.054, 0.059] & 0.065 [0.063, 0.067] \\
-  $\kloc=15$, $r=5$ & 0.961 [0.958, 0.962] & 0.951 [0.950, 0.954] & 0.049 [0.047, 0.051] & 0.068 [0.065, 0.070] \\
-  $\kloc=15$, $r=10$ & 0.958 [0.955, 0.961] & 0.951 [0.949, 0.952] & 0.046 [0.045, 0.049] & 0.068 [0.066, 0.071] \\
-  $\kloc=30$, $r=0$ & 0.959 [0.956, 0.961] & 0.941 [0.938, 0.942] & 0.096 [0.093, 0.098] & 0.060 [0.057, 0.062] \\
-  $\kloc=30$, $r=1$ & 0.960 [0.959, 0.962] & 0.946 [0.944, 0.947] & 0.073 [0.072, 0.073] & 0.063 [0.059, 0.065] \\
-  $\kloc=30$, $r=2$ & 0.962 [0.961, 0.963] & 0.950 [0.949, 0.951] & 0.056 [0.054, 0.058] & 0.066 [0.063, 0.068] \\
-  $\kloc=30$, $r=5$ & 0.961 [0.960, 0.962] & 0.953 [0.952, 0.954] & 0.046 [0.043, 0.049] & 0.070 [0.067, 0.073] \\
-  $\kloc=30$, $r=10$ & 0.958 [0.955, 0.960] & 0.951 [0.950, 0.954] & 0.045 [0.041, 0.049] & 0.071 [0.068, 0.074] \\
-  $\kloc=100$, $r=0$ & 0.954 [0.951, 0.955] & 0.930 [0.926, 0.931] & 0.125 [0.122, 0.130] & 0.054 [0.050, 0.056] \\
-  $\kloc=100$, $r=1$ & 0.958 [0.956, 0.960] & 0.937 [0.934, 0.939] & 0.097 [0.094, 0.101] & 0.057 [0.054, 0.060] \\
-  $\kloc=100$, $r=2$ & 0.963 [0.962, 0.964] & 0.948 [0.947, 0.950] & 0.061 [0.059, 0.064] & 0.065 [0.062, 0.068] \\
-  $\kloc=100$, $r=5$ & 0.964 [0.962, 0.965] & 0.957 [0.955, 0.958] & 0.043 [0.040, 0.047] & 0.074 [0.069, 0.076] \\
-  $\kloc=100$, $r=10$ & 0.959 [0.958, 0.959] & 0.954 [0.953, 0.956] & 0.044 [0.040, 0.047] & 0.075 [0.071, 0.079] \\
-  \midrule
-  raw pixels & 0.904 [0.903, 0.905] & 0.844 [0.837, 0.851] & 0.439 [0.432, 0.447] & 0.020 [0.019, 0.023] \\
-  PCA-50 & 0.935 [0.932, 0.938] & 0.872 [0.867, 0.878] & 0.337 [0.328, 0.348] & 0.020 [0.019, 0.022] \\
-  global cPCA-10 (descriptive) & 0.970 [0.947, 0.986] & 0.956 [0.924, 0.978] & 0.006 [0.006, 0.006] & 0.065 [0.018, 0.103] \\
-  \bottomrule
-\end{tabular}}
-\end{table}
-
-\begin{table}[ht]
-\centering
-\small
-\caption{Selection of $m_B$ on MNIST-on-grass, selection seeds 0--2: digit kNN accuracy, mean [min, max]. The rule was the highest mean, with ties broken toward the smaller $m_B$; the selected values are in bold.}
-\label{tab:mb}
-% source: results/bsgraph/tables_phase2.md (appendix); results/mnist_grass/tables.md (appendix)
-\begin{tabular}{lcc}
-  \toprule
-  $m_B$ & residual graph (\BN{}) & raw graph + background negatives \\
-  \midrule
-  0 & 0.972 [0.971, 0.974] & 0.850 [0.818, 0.876] \\
-  1 & \textbf{0.973} [0.971, 0.974] & 0.923 [0.910, 0.931] \\
-  2 & 0.972 [0.971, 0.973] & 0.935 [0.934, 0.936] \\
-  5 & 0.972 [0.969, 0.974] & \textbf{0.937} [0.936, 0.939] \\
-  10 & 0.970 [0.968, 0.972] & 0.930 [0.928, 0.932] \\
-  20 & 0.969 [0.967, 0.971] & 0.924 [0.919, 0.927] \\
-  40 & 0.968 [0.966, 0.969] & 0.922 [0.919, 0.925] \\
-  \bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[ht]
-\centering
-\small
-\caption{Additive benchmarks: pre-registered per-seed differences in signal kNN accuracy (background negatives minus control) on the confirmation seeds. All are consistent across 3 paired seeds \cpre.}
-\label{tab:additive-cmp}
-% source: results/phase4/tables.md
-\resizebox{\textwidth}{!}{\begin{tabular}{lccc}
-  \toprule
-  control & orthogonal & overlapping & nonlinear \\
-  \midrule
-  plain Neg-t-SNE & $+0.589, +0.589, +0.568$ & $+0.227, +0.197, +0.218$ & $+0.504, +0.552, +0.507$ \\
-  uniform, same $m_B$ & $+0.543, +0.538, +0.541$ & $+0.181, +0.169, +0.182$ & $+0.472, +0.492, +0.464$ \\
-  uniform, best $m_B$ (20) & $+0.519, +0.489, +0.513$ & $+0.181, +0.169, +0.182$ & $+0.444, +0.439, +0.436$ \\
-  spectrum reference & $+0.556, +0.547, +0.541$ & $+0.206, +0.198, +0.189$ & $+0.479, +0.508, +0.474$ \\
-  \bottomrule
-\end{tabular}}
-\end{table}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[height=0.75\textheight]{figures/mnist_controls_seed3.png}
-\caption{MNIST-on-grass controls, confirmation seed 3, colored by digit (left) and by grass brightness (right). Rows, top to bottom: raw graph + background negatives; plain Neg-t-SNE; t-SNE; PCA-50$\to$t-SNE; cPCA$\to$t-SNE. Plain Neg-t-SNE, t-SNE and PCA$\to$t-SNE are organized partly by grass brightness, and their bright-grass end mixes the two digits.}
-\label{fig:mnist-controls}
-\end{figure}
 
 \end{document}

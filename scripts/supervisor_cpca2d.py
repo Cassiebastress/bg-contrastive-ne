@@ -7,29 +7,17 @@ generated from stored results (no number typed by hand).
 - docs/supervisor_report/generated/row_mnist_cpca2d.tex: the cPCA-2D row of the MNIST-on-grass 0/1 table
   (results/cpca2d_posthoc/runs.csv, confirmation seeds 3-5), without the closing row break, which main.tex supplies
   (a row break inside an input file breaks the table rule after it).
-- docs/supervisor_report/figures/mnist_residual_seed3.png: scripts/bsgraph_report.figure's layout (confirmation seed 3,
-  by digit and by grass brightness) with a fifth row, cPCA-2D. Needs the embeddings and data/processed/ (cluster).
+The MNIST-on-grass 0/1 figure is scripts/supervisor_mnist01.py.
 
-    python scripts/supervisor_cpca2d.py               # tables and figure
-    python scripts/supervisor_cpca2d.py --table-only
+    python scripts/supervisor_cpca2d.py
 """
 import csv
-import json
 import re
-import sys
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-from data import mnist_grass as mg  # noqa: E402
-from scripts.bsgraph_report import FIG_SEED, OUT as BSGRAPH, STORED, STORED_C, label  # noqa: E402
 
 DOC = ROOT / "docs" / "supervisor_report"
 POSTHOC = ROOT / "results" / "cpca2d_posthoc"
@@ -90,45 +78,9 @@ def mnist_row():
         f"cPCA-2D (post hoc) & {fmt(acc)} & " + " & ".join(f"{a:.3f}" for a in acc) + f" & {grass:.3f}\n")
 
 
-def figure():
-    """scripts/bsgraph_report.figure with a fifth row: the saved 2-D projection at T3's label-free alpha."""
-    d = mg.load(mg.processed_path(FIG_SEED, ROOT))
-    y, brightness = d["y"], d["grass_T"].mean(axis=1)
-    rc = f"r_c_m{json.loads((BSGRAPH / 'selection.json').read_text())['best_m_B']}"
-    panels = [(label(rc), BSGRAPH / "runs" / f"confirmation_seed{FIG_SEED}_{rc}"),
-              (label("r_a"), BSGRAPH / "runs" / f"confirmation_seed{FIG_SEED}_r_a"),
-              (label(STORED_C), STORED / "runs" / f"confirmation_seed{FIG_SEED}_{STORED_C}"),
-              (label("T3"), STORED / "runs" / f"confirmation_seed{FIG_SEED}_T3"),
-              ("cPCA-2D (post hoc)", None)]
-    cp = next(r for r in posthoc("0/1") if int(r["seed"]) == FIG_SEED)
-    fig, axes = plt.subplots(len(panels), 2, figsize=(6, 3 * len(panels)))
-    for ax_row, (name, stem) in zip(axes, panels):
-        if stem is None:
-            with np.load(STORED / "runs" / f"confirmation_seed{FIG_SEED}_T3_cpca2d.npz") as f:
-                e = f[f"{float(cp['alpha']):.6g}"]
-            rec = {"digit_acc": float(cp["digit_acc"]), "recall_grass": float(cp["recall_grass"])}
-        else:
-            e = np.load(f"{stem}.npy")
-            rec = json.loads(Path(f"{stem}.json").read_text())
-        ax_row[0].scatter(*e.T, c=y, s=0.6, cmap="coolwarm", vmin=0, vmax=1, edgecolor="none", rasterized=True)
-        sc = ax_row[1].scatter(*e.T, c=brightness, s=0.6, cmap="viridis", edgecolor="none", rasterized=True)
-        ax_row[0].set_title(f"{name}\nby digit (blue 0, red 1): acc {rec['digit_acc']:.3f}", fontsize=7)
-        ax_row[1].set_title(f"{name}\nby mean grass brightness: grass recall {rec['recall_grass']:.3f}", fontsize=7)
-        fig.colorbar(sc, ax=ax_row[1], fraction=0.04)
-        for ax in ax_row:
-            ax.set_aspect("equal")
-            ax.axis("off")
-    fig.suptitle(f"Background-suppressed graph, MNIST-on-grass confirmation seed {FIG_SEED}", fontsize=9)
-    fig.tight_layout(rect=(0, 0, 1, 0.99))
-    fig.savefig(DOC / "figures" / f"mnist_residual_seed{FIG_SEED}.png", dpi=110, bbox_inches="tight")
-    plt.close(fig)
-
-
 def main():
     additive_table()
     mnist_row()
-    if "--table-only" not in sys.argv:
-        figure()
 
 
 if __name__ == "__main__":

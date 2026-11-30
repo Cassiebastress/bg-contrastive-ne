@@ -2,6 +2,8 @@
 
 This file lists every claim in the report with its type and source.
 
+**Final restructure (2026-11-29).** The report now presents the final method first (residual graph + one Neg-t-SNE run) and the earlier background-negative form as its development. The claim-type labels were removed from the report itself; the types below are kept as the provenance record. Removed from the report but kept in the repository: the controls table, the pre-registered MNIST comparison table (its verdicts are one sentence in §6.1), Tables 8–10 (in `REPORT_bsgraph.md`, `REPORT.md`), the controls figure (merged into the combined MNIST figure, `scripts/supervisor_mnist01.py`), and the repository-map and reproducibility appendices (now in the README). Section numbers below refer to the earlier layout.
+
 ## Conventions
 
 - **Types:**

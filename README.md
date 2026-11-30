@@ -77,9 +77,7 @@ These are the headline results. Each phase report has the details and caveats. M
 
 ## Where to read more
 
-**Start with the supervisor report:** [`docs/supervisor_report/main.pdf`](docs/supervisor_report/main.pdf) (LaTeX source in the same folder). It is self-contained. It covers the problem, the theory, the method, each design decision with its evidence, the results, and what remains untested.
-- **What it covers:** the work up to the 0/1 residual-graph phase (bsgraph).
-- **What it predates:** the MNIST 0–9, single-stage and tuned-T3 phases. Read their reports for the current picture, especially `REPORT_mnist_grass_0to9_t3grid.md`.
+**Start with the supervisor report:** [`docs/supervisor_report/main.pdf`](docs/supervisor_report/main.pdf) (LaTeX source in the same folder, and `docs/supervisor_report.zip` for Overleaf). It is self-contained: the problem, the theory, the final method (BC-NE), how it developed from the earlier background-negative form, and every experiment through the single-cell phase. The phase reports below give each experiment's design and full tables; the section "The supervisor report and the repository" maps one to the other.
 
 **For a specific experiment**, the work ran in phases. Each phase has a report at the repository root and a results folder under `results/`. In chronological order:
 
