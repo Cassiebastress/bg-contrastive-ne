@@ -430,9 +430,9 @@ The same recipe with all ten digits, 500 images of each per seed; chance accurac
 
 Open questions, in rough order of importance:
 \begin{enumerate}
-  \item \textbf{More real data with non-additive backgrounds.} The single-cell data are one patient and one donor, with the label confounded with sequencing batch. Datasets with several individuals, and with batch separated from biology, are needed to show when the local residual beats a global projection.
+  \item \textbf{More real data with non-additive backgrounds.} The single-cell data are one patient and one donor, with the label confounded with sequencing batch. Datasets with several individuals, and with batch separated from biology, are needed to show when the local residual beats a global projection. Each comparison also rests on few seeds (three for MNIST-on-grass, ten for single-cell, whose data are fixed), so ``every seed'' is a small-sample statement.
   \item \textbf{Continuous or curved backgrounds.} The synthetic and grass backgrounds are clusters or additive textures; single-cell differentiation paths are the first continuous background tested.
-  \item \textbf{Defaults beyond two datasets.} $\kloc = 30$ and $r = 2$ were near the best setting on MNIST-on-grass and single-cell data.
+  \item \textbf{Defaults.} $\kloc = 30$ and $r = 2$ were chosen with labels on MNIST-on-grass and were near the best setting on single-cell data, but they have been checked on only two datasets.
   \item \textbf{The algorithm confound.} Comparisons with t-SNE-based baselines also change the embedding algorithm; without background information, Neg-t-SNE was below t-SNE on MNIST-on-grass.
   \item \textbf{Nonlinear contrastive methods,} such as contrastiveVI \cite{weinberger2023contrastivevi}, have not been compared.
   \item \textbf{Scaling.} Only $n \le 7898$ has been tested; the cost is in the same class as standard neighbor embeddings (\cref{sec:cost}).
